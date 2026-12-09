@@ -30,6 +30,7 @@ CHECKS=(
   "cd \"$(git rev-parse --show-toplevel)\" && env -u UPDATE_FORMULA_GOLDEN .venv/bin/python -m pytest -q -p no:cacheprovider"
   "cd \"$(git rev-parse --show-toplevel)\" && .venv/bin/ruff check src tests tools"
   "cd \"$(git rev-parse --show-toplevel)\" && .venv/bin/ruff format --check src tests tools"
+  "cd \"$(git rev-parse --show-toplevel)\" && node --test --test-reporter=dot gas/tests/logic.test.js gas/tests/code.test.js"
 )
 
 if [ "${#CHECKS[@]}" -eq 0 ]; then

@@ -1,0 +1,8 @@
+{
+  "name": "proj-grr-gas",
+  "private": true,
+  "description": "実行時スクリプト（gas/）のテスト。依存は無い（Node の標準の node --test）。",
+  "scripts": {
+    "test": "node --test --test-reporter=dot gas/tests/logic.test.js gas/tests/code.test.js"
+  }
+}
