@@ -161,10 +161,10 @@ test('台帳の行: spec §5.2 の 27 列の順。数は丸めず、無ければ
   assert.equal(odd[23], '');
 });
 
-test('「=」で始まる文字の列は先頭に \' を置く（台帳で式にしない）。ほかの記号は触れない', () => {
-  const values = { CFG_GAUGE_ID: '=IMPORTRANGE(1)', CFG_GAUGE_NAME: '+5', CFG_CHAR: '-外径', CFG_UNIT: '=', CFG_PERFORMED_BY: '品質' };
+test('「=」と「\'」で始まる文字の列は先頭に \' を置く（式にしない・\' を落とさない）。ほかの記号は触れない', () => {
+  const values = { CFG_GAUGE_ID: '=IMPORTRANGE(1)', CFG_GAUGE_NAME: '+5', CFG_CHAR: '-外径', CFG_UNIT: "'mm", CFG_PERFORMED_BY: '品質' };
   const row = L.buildLedgerRow(values, C.ledger, { now: new Date(), url: 'u', id: 'i' }, { methods: C.methods, bases: C.bases });
-  assert.deepEqual(row.slice(2, 6), ["'=IMPORTRANGE(1)", '+5', '-外径', "'="]);
+  assert.deepEqual(row.slice(2, 6), ["'=IMPORTRANGE(1)", '+5', '-外径', "''mm"]);
   assert.equal(row[23], '品質');
 });
 
@@ -185,6 +185,12 @@ test('同じ計測器・同じ調査日の行か（使い回したファイル�
   assert.equal(L.sameStudy(row, { CFG_GAUGE_ID: '002', CFG_STUDY_DATE: day }, C.ledger), false);
   assert.equal(L.sameStudy(row, { CFG_GAUGE_ID: '001', CFG_STUDY_DATE: new Date('2027-12-01T00:00:00+07:00') }, C.ledger), false);
   row[at('study_date')] = 46357;
+  assert.equal(L.sameStudy(row, { CFG_GAUGE_ID: '001', CFG_STUDY_DATE: 46357 }, C.ledger), true);
+  // 数を書いて Date で読み戻した組（Config の日付の形式が外れた・台帳は日付の形式）。46357 = 2026-12-01
+  row[at('study_date')] = new Date('2026-12-01T00:00:00+07:00');
+  assert.equal(L.sameStudy(row, { CFG_GAUGE_ID: '001', CFG_STUDY_DATE: 46357 }, C.ledger), true);
+  assert.equal(L.sameStudy(row, { CFG_GAUGE_ID: '001', CFG_STUDY_DATE: 46358 }, C.ledger), false);
+  row[at('study_date')] = new Date('2026-12-01T00:00:00-05:00');
   assert.equal(L.sameStudy(row, { CFG_GAUGE_ID: '001', CFG_STUDY_DATE: 46357 }, C.ledger), true);
 });
 

@@ -7,6 +7,8 @@
  * ほかのファイルの名前（GRR_CONSTANTS など）は読まない（定数は引数で受け取る）。
  */
 var GrrLogic = (function () {
+  var DAY_MS = 86400000;
+  var SERIAL_OF_1970 = 25569; // 1970-01-01 の通し番号（1899-12-30 が 0）
   var ID_PATTERN = /\/spreadsheets\/d\/([A-Za-z0-9_-]{20,})/;
   var BARE_ID = /^[A-Za-z0-9_-]{20,}$/;
 
@@ -192,8 +194,9 @@ var GrrLogic = (function () {
       }
       var text = value === null || value === undefined ? '' : String(value);
       // 「=」で始まる文字は、本物の setValues が式に読む（@ の列でも。gantt LEARNINGS L277）。
-      // 先頭に ' を置いて文字として書く（' は表示されない）
-      return text.charAt(0) === '=' ? "'" + text : text;
+      // 先頭の「'」は本物が落とす（gantt の Book.forWrite と同じ）。どちらも前に ' を置いて
+      // 文字のまま書く（' は表示されない）
+      return /^[=']/.test(text) ? "'" + text : text;
     });
   }
 
@@ -215,9 +218,12 @@ var GrrLogic = (function () {
    * 別の計測器や翌年の調査に使い回したときに、前の調査の行を書き直さないため。
    */
   function sameStudy(existing, values, ledger) {
+    // 日付は日の通し番号で比べる（セルの形式で Date と数のどちらでも返るため）。Date はその日の
+    // 0 時（ファイルのタイムゾーン。転記は両方のタイムゾーンが同じときだけ）なので、UTC からの
+    // ずれ（±12 時間より小さい）を四捨五入で吸う
     function key(value) {
       if (isDate(value)) {
-        return 'd' + value.getTime();
+        return 'n' + Math.round(value.getTime() / DAY_MS + SERIAL_OF_1970);
       }
       return isNumber(value) ? 'n' + value : 's' + String(value);
     }
