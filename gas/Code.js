@@ -274,6 +274,12 @@ function grrConfirm_(title, message) {
   return ui.alert(title, message, ui.ButtonSet.YES_NO) === ui.Button.YES;
 }
 
+/** 思わぬ失敗の窓（選んだ言語の文に、失敗の文を入れる）。 */
+function grrAlertError_(book, title, error) {
+  var detail = error && error.message ? error.message : error;
+  grrAlert_(title, GrrLogic.format(grrText_(book, 'error'), { error: detail }));
+}
+
 /** メニュー「測る順番を作る」（R-15）。 */
 function grrMakeOrder() {
   var book = SpreadsheetApp.getActiveSpreadsheet();
@@ -323,7 +329,7 @@ function grrMakeOrder() {
     grrAlert_(title, grrText_(book, 'order.done'));
   } catch (error) {
     console.error('GRR: 測る順番を作れませんでした: ' + error);
-    grrAlert_(title, GrrLogic.format(grrText_(book, 'error'), { error: error && error.message ? error.message : error }));
+    grrAlertError_(book, title, error);
   }
 }
 
@@ -444,7 +450,7 @@ function grrTransfer() {
     grrAlert_(title, message);
   } catch (error) {
     console.error('GRR: 転記できませんでした: ' + error);
-    grrAlert_(title, GrrLogic.format(grrText_(book, 'error'), { error: error && error.message ? error.message : error }));
+    grrAlertError_(book, title, error);
   }
 }
 
@@ -467,6 +473,6 @@ function grrShowPdf() {
     SpreadsheetApp.getUi().showModalDialog(html, title);
   } catch (error) {
     console.error('GRR: 報告の PDF を出せませんでした: ' + error);
-    grrAlert_(title, GrrLogic.format(grrText_(book, 'error'), { error: error && error.message ? error.message : error }));
+    grrAlertError_(book, title, error);
   }
 }

@@ -37,11 +37,10 @@ def report_url_template(wb) -> str:
         raise PrintError(f"{ws.title}: 印刷範囲を読めない: {ws.print_area!r}")
     first_column, first_row, last_column, last_row = match.groups()
     area = f"{first_column}{first_row}%3A{last_column}{last_row}"
-    fit_page = ws.page_setup.fitToHeight == 1
+    portrait = "true" if ws.page_setup.orientation == "portrait" else "false"
+    scale = SCALE_FIT_PAGE if ws.page_setup.fitToHeight == 1 else SCALE_FIT_WIDTH
     return (
         EXPORT_URL.replace("{area}", area)
-        .replace(
-            "{portrait}", "true" if ws.page_setup.orientation == "portrait" else "false"
-        )
-        .replace("{scale}", str(SCALE_FIT_PAGE if fit_page else SCALE_FIT_WIDTH))
+        .replace("{portrait}", portrait)
+        .replace("{scale}", str(scale))
     )

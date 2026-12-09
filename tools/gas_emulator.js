@@ -99,7 +99,25 @@ function fakeBook(data, label, writes, extra) {
     const validations = Object.assign({}, sheetData.validations || {});
     states[name] = { sheetData, cells, display, notes, formats, validations };
     const valueAt = (key) => (cells.has(key) ? cells.get(key) : '');
+    // getDisplayValues の表示: display に無ければ、日付は yyyy-mm-dd、ほかは値の文字
+    const displayAt = (key) => {
+      if (display.has(key)) {
+        return display.get(key);
+      }
+      const value = valueAt(key);
+      return isDate(value) ? value.toISOString().slice(0, 10) : String(value);
+    };
     const maxRows = sheetData.maxRows || 1000;
+    // 値のある最後の行（part 0）・列（part 1）。無ければ 0
+    const lastFilled = (part) => {
+      let last = 0;
+      for (const [key, value] of cells) {
+        if (value !== '' && value !== null && value !== undefined) {
+          last = Math.max(last, Number(key.split(',')[part]));
+        }
+      }
+      return last;
+    };
     // 本物（USER_ENTERED と同じ読み）: @ でないセルの数字だけの文字は数になる
     const stored = (key, value) => {
       if (typeof value === 'string' && value.charAt(0) === "'") {
@@ -114,24 +132,8 @@ function fakeBook(data, label, writes, extra) {
         throw new Error(`図を読んだ（スクリプトは図に触れないはず。エミュレータ）: ${name}`);
       },
       getMaxRows: () => maxRows,
-      getLastColumn() {
-        let last = 0;
-        for (const [key, value] of cells) {
-          if (value !== '' && value !== null && value !== undefined) {
-            last = Math.max(last, Number(key.split(',')[1]));
-          }
-        }
-        return last;
-      },
-      getLastRow() {
-        let last = 0;
-        for (const [key, value] of cells) {
-          if (value !== '' && value !== null && value !== undefined) {
-            last = Math.max(last, Number(key.split(',')[0]));
-          }
-        }
-        return last;
-      },
+      getLastColumn: () => lastFilled(1),
+      getLastRow: () => lastFilled(0),
       getRange(row, column, rows, columns) {
         let area;
         let a1 = null;
@@ -179,8 +181,7 @@ function fakeBook(data, label, writes, extra) {
           getLastColumn: () => area.lastColumn,
           getValue: () => valueAt(`${area.row},${area.column}`),
           getValues: () => grid(valueAt),
-          getDisplayValues: () =>
-            grid((key) => (display.has(key) ? display.get(key) : isDate(valueAt(key)) ? valueAt(key).toISOString().slice(0, 10) : String(valueAt(key)))),
+          getDisplayValues: () => grid(displayAt),
           getDisplayValue() {
             const key = `${area.row},${area.column}`;
             return display.has(key) ? display.get(key) : String(valueAt(key));
