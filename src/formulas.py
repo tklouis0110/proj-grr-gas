@@ -57,7 +57,7 @@ def _ar_grid() -> dict[str, str]:
             cells[f"{col}{range_row}"] = _if_any(rng, f"MAX({rng})-MIN({rng})")
         total = spec.AR_TOTAL_COLUMN
         block = f"{spec.PART_COLUMNS[0]}{first}:{spec.PART_COLUMNS[-1]}{last}"
-        ranges = f"{spec.PART_COLUMNS[0]}{range_row}:{spec.PART_COLUMNS[-1]}{range_row}"
+        ranges = _part_span(range_row)
         cells[f"{total}{mean_row}"] = _if_any(block, f"AVERAGE({block})")
         cells[f"{total}{range_row}"] = _if_any(ranges, f"AVERAGE({ranges})")
     used = spec.AR_USED_RANGE
@@ -78,15 +78,19 @@ def _appraiser_cells(row_of) -> str:
     )
 
 
-def _range_row(i: int) -> str:
-    row = spec.ar_range_row(i)
+def _part_span(row: int) -> str:
+    """部品の列（先頭〜末尾）にまたがる 1 行ぶんの範囲。"""
     return f"{spec.PART_COLUMNS[0]}{row}:{spec.PART_COLUMNS[-1]}{row}"
+
+
+def _range_row(i: int) -> str:
+    return _part_span(spec.ar_range_row(i))
 
 
 def _ar_summary() -> dict[str, str]:
     z = spec.ZERO_RATIO
     used = spec.AR_USED_RANGE
-    part_means = f"{spec.PART_COLUMNS[0]}{spec.AR_PART_MEAN_ROW}:{spec.PART_COLUMNS[-1]}{spec.AR_PART_MEAN_ROW}"
+    part_means = _part_span(spec.AR_PART_MEAN_ROW)
     means = _appraiser_cells(spec.ar_mean_row)
     rbars = _appraiser_cells(spec.ar_range_row)
     r_out = "+".join(
@@ -154,16 +158,14 @@ def _anova_within() -> dict[str, str]:
         for col in spec.PART_COLUMNS:
             rng = f"{spec.SHEET_AR}!{col}{first}:{col}{last}"
             cells[f"{col}{row}"] = _if_any(rng, f"DEVSQ({rng})")
-        cells[f"{spec.ANOVA_TOTAL_COLUMN}{row}"] = (
-            f"=SUM({spec.PART_COLUMNS[0]}{row}:{spec.PART_COLUMNS[-1]}{row})"
-        )
+        cells[f"{spec.ANOVA_TOTAL_COLUMN}{row}"] = f"=SUM({_part_span(row)})"
     return cells
 
 
 def _anova_summary() -> dict[str, str]:
     z = spec.ZERO_RATIO
     ar = spec.SHEET_AR
-    part_means = f"{ar}!{spec.PART_COLUMNS[0]}{spec.AR_PART_MEAN_ROW}:{spec.PART_COLUMNS[-1]}{spec.AR_PART_MEAN_ROW}"
+    part_means = f"{ar}!{_part_span(spec.AR_PART_MEAN_ROW)}"
     means = ",".join(
         f"{ar}!{spec.AR_TOTAL_COLUMN}{spec.ar_mean_row(i)}"
         for i in range(spec.MAX_APPRAISERS)
@@ -382,7 +384,8 @@ def ledger_formulas() -> dict[str, dict[str, str]]:
         latest[f"{col}{spec.LATEST_FIRST_ROW}"] = _latest_column(key)
     for row in range(spec.LEDGER_FIRST_ROW, spec.LEDGER_LAST_ROW + 1):
         latest[f"{spec.LATEST_FLAG_COLUMN}{row}"] = _latest_flag(row)
-    count = f"Ledger!${spec.ledger_column('gauge_id')}${spec.LEDGER_FIRST_ROW}:${spec.ledger_column('gauge_id')}${spec.LATEST_COUNT_LAST_ROW}"
+    gid = spec.ledger_column("gauge_id")
+    count = f"Ledger!${gid}${spec.LEDGER_FIRST_ROW}:${gid}${spec.LATEST_COUNT_LAST_ROW}"
     latest[spec.LATEST_OVERFLOW_CELL] = (
         f"=MAX(0,COUNTA({count})-{spec.LEDGER_MAX_ROWS})"
     )
