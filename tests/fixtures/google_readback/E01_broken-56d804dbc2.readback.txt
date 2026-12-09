@@ -1,0 +1,2 @@
+1WWJI6EeVmiqvt0JvZLDInLm9mSxavLZLLD_dV3Maj1M
+book=E01_broken-56d804dbc2¦n=79¦bad=9¦first=ar.ev,ar.av,ar.grr,ar.tv,ar.ev_pct,ar.av_pct,ar.grr_pct,ar.pv_pct,ar.grr_tol_pct
