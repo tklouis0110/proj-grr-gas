@@ -337,7 +337,9 @@ def test_truncated_ledger_rows_fail(good):
 
     _edit(good, "ledger.rows.json", change)
     problems = cc.check(good, STUDY_ID, LEDGER_ID)
-    assert len(problems) == 1 and "台帳の Ledger の行を全部は読んでいない" in problems[0]
+    assert (
+        len(problems) == 1 and "台帳の Ledger の行を全部は読んでいない" in problems[0]
+    )
 
 
 def test_reads_of_ledger_rows_ask_for_the_size():
