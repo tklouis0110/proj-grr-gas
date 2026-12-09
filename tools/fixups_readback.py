@@ -154,6 +154,29 @@ def cell_table(raw: dict) -> dict[str, dict[str, dict]]:
     return out
 
 
+def block_starts(raw: dict) -> set[str]:
+    """応答のブロックの左上（`シート!B4`）。Google は空のセルの rowData を省くので、範囲を
+    読んだかは左上で見る（読む範囲は 1 セルか、左上が決まった範囲だけ）。"""
+    out = set()
+    for sheet in raw.get("sheets", []):
+        title = sheet.get("properties", {}).get("title")
+        for block in sheet.get("data", []):
+            top, left = block.get("startRow", 0), block.get("startColumn", 0)
+            out.add(f"{title}!{get_column_letter(left + 1)}{top + 1}")
+    return out
+
+
+def _require_read(raw: dict, names: list[str], what: str) -> None:
+    starts = block_starts(raw)
+    missing = [
+        n
+        for n in names
+        if f"{n.partition('!')[0]}!{n.partition('!')[2].split(':')[0]}" not in starts
+    ]
+    if missing:
+        raise RawError(f"{what}を読んでいない（応答に左上のブロックが無い）: {missing}")
+
+
 def _value(cell: dict):
     entered = cell.get("userEnteredValue", {})
     return next(iter(entered.values()), None) if entered else None
@@ -216,12 +239,7 @@ def build_meta(kind: str, sheets_raw: dict, samples_raw: dict | None) -> dict:
             raise RawError(
                 f"見本の範囲に値がある（使い始めたファイルに当てない）: {filled}"
             )
-        read = {
-            s.get("properties", {}).get("title") for s in samples_raw.get("sheets", [])
-        }
-        wanted = {name.partition("!")[0] for name in fixups.sample_ranges()}
-        if not wanted <= read:
-            raise RawError(f"見本の範囲のシートを読んでいない: {sorted(wanted - read)}")
+        _require_read(samples_raw, fixups.sample_ranges(), "見本の範囲")
         meta["sampleRangeEmpty"] = fixups.sample_ranges()
     return meta
 
@@ -259,6 +277,8 @@ def build_after(
     layout_raw: dict,
     charts_raw: dict | None,
     samples_raw: dict | None = None,
+    *,
+    partial: bool = False,
 ) -> dict:
     """後直しの後の `--check` の JSON（`src.fixups.check_readback` が読む形）。"""
     wb = workbook(kind)
@@ -295,6 +315,10 @@ def build_after(
             "charts": len(sheet.get("charts", [])),
             "validations": validations,
         }
+    if (
+        not partial
+    ):  # 後直しの前の読み（感度の版）だけ、読めないセルを食い違いのまま残す
+        _require_read(cells_raw, list(expected["numberFormats"]), "表示形式のセル")
     formats = {}
     for name in expected["numberFormats"]:
         title, _, cell = name.partition("!")
@@ -320,11 +344,7 @@ def build_after(
                 "調査の雛形は --samples（見本を消した後の見本の範囲の読み）が要る"
             )
         samples = cell_table(samples_raw)
-        wanted = {name.partition("!")[0] for name in fixups.sample_ranges()}
-        if not wanted <= set(samples):
-            raise RawError(
-                f"見本の範囲のシートを読んでいない: {sorted(wanted - set(samples))}"
-            )
+        _require_read(samples_raw, fixups.sample_ranges(), "見本の範囲")
         after["sampleCells"] = sum(
             1
             for name in fixups.sample_ranges()
@@ -390,6 +410,11 @@ def _parser() -> argparse.ArgumentParser:
     after.add_argument("--layout", type=Path, required=True)
     after.add_argument("--charts", type=Path)
     after.add_argument("--samples", type=Path)
+    after.add_argument(
+        "--partial",
+        action="store_true",
+        help="後直しの前の読み（感度の版）。読めなかったセルを食い違いとして残す",
+    )
     after.add_argument("--out", type=Path, required=True)
     checker = sub.add_parser("check")
     checker.add_argument("--file", choices=tuple(fixups.BUILDERS), required=True)
@@ -444,6 +469,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 load(args.layout),
                 charts,
                 samples,
+                partial=args.partial,
             )
         else:
             problems = check(args.file)

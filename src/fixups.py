@@ -416,6 +416,14 @@ def conditional_formula(wb: Workbook, title: str, formula: str) -> str:
     # 文字の中（"PASS" など）は置き換えない
     parts = formula.split('"')
     parts[::2] = [_NAME.sub(replace, part) for part in parts[::2]]
+    left = [
+        name
+        for part in parts[::2]
+        for name in wb.defined_names
+        if re.search(rf"\b{re.escape(name)}\b", part, flags=re.I)
+    ]
+    if left:
+        raise FixupError(f"条件付き書式に置き換えられない名前が残った: {title} {left}")
     return '"'.join(parts)
 
 

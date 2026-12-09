@@ -29,6 +29,24 @@ def _grid(title, cells, top=0, left=0):
     }
 
 
+def _reads(names, values=None):
+    """`get_spreadsheet` の応答の形: 読んだ範囲ごとに左上を持つブロック（空なら rowData 無し）。"""
+    from openpyxl.utils import range_boundaries
+
+    values = values or {}
+    sheets = {}
+    for name in names:
+        title, _, area = name.partition("!")
+        min_col, min_row, _, _ = range_boundaries(area)
+        block = {"startRow": min_row - 1, "startColumn": min_col - 1}
+        if name in values:
+            block["rowData"] = [{"values": [values[name]]}]
+        sheets.setdefault(title, []).append(block)
+    return {
+        "sheets": [{"properties": {"title": t}, "data": d} for t, d in sheets.items()]
+    }
+
+
 def test_cell_table_reads_offsets_and_skips_empty_cells():
     raw = {
         "content": {
@@ -62,12 +80,7 @@ def test_meta_refuses_a_filled_sample_range_and_counts_rules():
             for i, t in enumerate(wb.sheetnames)
         ],
     }
-    empty = {
-        "sheets": [
-            {"properties": {"title": "Input"}},
-            {"properties": {"title": "Config"}},
-        ]
-    }
+    empty = _reads(fixups.sample_ranges())
     meta = fr.build_meta("study", pre, empty)
     assert meta["sheets"]["Report"] == {
         "sheetId": 5,
@@ -75,21 +88,12 @@ def test_meta_refuses_a_filled_sample_range_and_counts_rules():
         "charts": [9],
     }
     assert meta["sampleRangeEmpty"] == fixups.sample_ranges()
-    filled = {
-        "sheets": [
-            _grid(
-                "Input",
-                {(0, 0): {"userEnteredValue": {"numberValue": 1}}},
-                top=3,
-                left=1,
-            ),
-            {"properties": {"title": "Config"}},
-        ]
-    }
+    one = {"userEnteredValue": {"numberValue": 1}}
+    filled = _reads(fixups.sample_ranges(), {fixups.sample_ranges()[0]: one})
     with pytest.raises(fr.RawError, match="値がある"):
         fr.build_meta("study", pre, filled)
     with pytest.raises(fr.RawError, match="読んでいない"):
-        fr.build_meta("study", pre, {"sheets": [{"properties": {"title": "Input"}}]})
+        fr.build_meta("study", pre, _reads(["Input!A1", *fixups.sample_ranges()[1:]]))
 
 
 def _style(hex_color):
@@ -176,11 +180,17 @@ def _raw_from_definition(kind):
         ledger["G1001"] = {"userEnteredValue": {"numberValue": 1}}
 
     def block(title, table):
-        out = {}
+        data = []
         for cell, value in table.items():
             col, row = coordinate_from_string(cell)
-            out[(row - 1, column_index_from_string(col) - 1)] = value
-        return _grid(title, out)
+            data.append(
+                {
+                    "startRow": row - 1,
+                    "startColumn": column_index_from_string(col) - 1,
+                    "rowData": [{"values": [value]}],
+                }
+            )
+        return {"properties": {"title": title}, "data": data}
 
     cells_raw = {"sheets": [block(t, c) for t, c in cells.items()]}
     layout = {"sheets": []}
@@ -199,9 +209,7 @@ def _raw_from_definition(kind):
         )
     charts = samples = None
     if kind == "study":
-        samples = {
-            "sheets": [{"properties": {"title": t}} for t in ("Input", "Config")]
-        }
+        samples = _reads(fixups.sample_ranges())
         replies = []
         for row, col, n, _, dotted in want["charts"]:
             series = [
@@ -236,7 +244,7 @@ def test_round_trip_catches_each_drift_in_the_raw_study():
         rules[0]["booleanRule"]["format"],
     )  # PASS と FAIL の色が入れ替わった
     config = next(s for s in cells["sheets"] if s["properties"]["title"] == "Config")
-    for row in config["data"][0]["rowData"]:
+    for row in (r for b in config["data"] for r in b["rowData"]):
         for value in row.get("values", []):
             rule = value.get("dataValidation", {})
             if rule.get("condition", {}).get("type") == "ONE_OF_LIST":
@@ -247,8 +255,8 @@ def test_round_trip_catches_each_drift_in_the_raw_study():
     )
     shown = next(s for s in layout["sheets"] if s["properties"]["title"] == "Report")
     shown["data"][0]["columnMetadata"] = []  # 隠す列が見えた
-    one = {(3, 1): {"userEnteredValue": {"numberValue": 1}}}  # Input!B4 に見本が残った
-    samples["sheets"] = [_grid("Input", one), {"properties": {"title": "Config"}}]
+    one = {"userEnteredValue": {"numberValue": 1}}  # Input!B4 に見本が残った
+    samples = _reads(fixups.sample_ranges(), {fixups.sample_ranges()[0]: one})
     problems = fixups.check_readback(
         want, fr.build_after("study", props, cells, layout, charts, samples)
     )
@@ -308,8 +316,18 @@ def test_study_after_needs_the_sample_read_and_the_cells_read_skips_the_input_bo
 
 def test_after_refuses_a_sample_read_without_the_sample_sheets():
     _, props, cells, layout, charts, _ = _raw_from_definition("study")
-    with pytest.raises(fr.RawError, match="見本の範囲のシートを読んでいない"):
+    with pytest.raises(fr.RawError, match="見本の範囲を読んでいない"):
         fr.build_after("study", props, cells, layout, charts, {"sheets": []})
+    shifted = _reads(["Input!A1", *fixups.sample_ranges()[1:]])  # 別の範囲を読んだ
+    with pytest.raises(fr.RawError, match="見本の範囲を読んでいない"):
+        fr.build_after("study", props, cells, layout, charts, shifted)
+    cells["sheets"] = [
+        s for s in cells["sheets"] if s["properties"]["title"] != "Report"
+    ]
+    with pytest.raises(fr.RawError, match="表示形式のセルを読んでいない"):
+        fr.build_after(
+            "study", props, cells, layout, charts, _reads(fixups.sample_ranges())
+        )
 
 
 def test_meta_refuses_a_ledger_that_is_no_longer_fresh():
@@ -342,3 +360,16 @@ def test_a_rule_with_an_extra_range_is_drift():
         want, fr.build_after("study", props, cells, layout, charts, samples)
     )
     assert [p.split(":")[0] for p in problems] == ["Report"]
+
+
+def test_partial_read_keeps_unread_cells_as_drift():
+    want, props, cells, layout, _charts, _samples = _raw_from_definition("ledger")
+    cells["sheets"] = [
+        s for s in cells["sheets"] if s["properties"]["title"] != "Latest"
+    ]
+    with pytest.raises(fr.RawError, match="表示形式のセル"):
+        fr.build_after("ledger", props, cells, layout, None)
+    after = fr.build_after("ledger", props, cells, layout, None, partial=True)
+    assert any(
+        p.startswith("表示形式 Latest!A4") for p in fixups.check_readback(want, after)
+    )
