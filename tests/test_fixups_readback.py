@@ -199,7 +199,9 @@ def _raw_from_definition(kind):
         )
     charts = samples = None
     if kind == "study":
-        samples = {"sheets": [{"properties": {"title": "Input"}}]}
+        samples = {
+            "sheets": [{"properties": {"title": t}} for t in ("Input", "Config")]
+        }
         replies = []
         for row, col, n, _, dotted in want["charts"]:
             series = [
@@ -246,7 +248,7 @@ def test_round_trip_catches_each_drift_in_the_raw_study():
     shown = next(s for s in layout["sheets"] if s["properties"]["title"] == "Report")
     shown["data"][0]["columnMetadata"] = []  # 隠す列が見えた
     one = {(3, 1): {"userEnteredValue": {"numberValue": 1}}}  # Input!B4 に見本が残った
-    samples["sheets"] = [_grid("Input", one)]
+    samples["sheets"] = [_grid("Input", one), {"properties": {"title": "Config"}}]
     problems = fixups.check_readback(
         want, fr.build_after("study", props, cells, layout, charts, samples)
     )
@@ -302,3 +304,41 @@ def test_study_after_needs_the_sample_read_and_the_cells_read_skips_the_input_bo
         fr.build_after("study", props, cells, layout, charts, None)
     read = fixups.readback_ranges(fr.workbook("study"), kind="study")
     assert not any(":" in name for name in read)  # 範囲は読まない（角のセルだけ）
+
+
+def test_after_refuses_a_sample_read_without_the_sample_sheets():
+    _, props, cells, layout, charts, _ = _raw_from_definition("study")
+    with pytest.raises(fr.RawError, match="見本の範囲のシートを読んでいない"):
+        fr.build_after("study", props, cells, layout, charts, {"sheets": []})
+
+
+def test_meta_refuses_a_ledger_that_is_no_longer_fresh():
+    wb = fr.workbook("ledger")
+    pre = {
+        "sheets": [
+            {
+                "properties": {
+                    "title": t,
+                    "sheetId": i,
+                    "gridProperties": {"rowCount": 2001},
+                }
+            }
+            for i, t in enumerate(wb.sheetnames)
+        ]
+    }
+    with pytest.raises(fr.RawError, match="Ledger の行数が 2001"):
+        fr.build_meta("ledger", pre, None)
+    for sheet in pre["sheets"]:
+        sheet["properties"]["gridProperties"]["rowCount"] = 1000
+    assert fr.build_meta("ledger", pre, None)["sheets"]["Ledger"]["sheetId"] == 0
+
+
+def test_a_rule_with_an_extra_range_is_drift():
+    want, props, cells, layout, charts, samples = _raw_from_definition("study")
+    report = next(s for s in props["sheets"] if s["properties"]["title"] == "Report")
+    rule = report["conditionalFormats"][0]
+    rule["ranges"].append(dict(rule["ranges"][0], startRowIndex=40, endRowIndex=41))
+    problems = fixups.check_readback(
+        want, fr.build_after("study", props, cells, layout, charts, samples)
+    )
+    assert [p.split(":")[0] for p in problems] == ["Report"]

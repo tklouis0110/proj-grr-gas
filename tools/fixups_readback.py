@@ -48,6 +48,7 @@ PRE_FIELDS = [
     "spreadsheetId",
     "sheets.properties.sheetId",
     "sheets.properties.title",
+    "sheets.properties.gridProperties.rowCount",
     "sheets.charts.chartId",
     "sheets.conditionalFormats.ranges.sheetId",
 ]
@@ -87,6 +88,10 @@ LAYOUT_FIELDS = [
     "sheets.data.rowMetadata.pixelSize",
     "sheets.data.columnMetadata.hiddenByUser",
 ]
+
+
+# 変換の直後の Ledger の行数（書式だけの行を落とした数。P2a）。これでなければ後直しを組まない
+CONVERTED_LEDGER_ROWS = 1000
 
 
 class RawError(ValueError):
@@ -182,6 +187,20 @@ def build_meta(kind: str, sheets_raw: dict, samples_raw: dict | None) -> dict:
         raise RawError(
             f"シートが応答に無い: {missing}（fields に sheets.properties を）"
         )
+    if kind == "ledger":
+        rows = next(
+            (
+                s["properties"].get("gridProperties", {}).get("rowCount")
+                for s in sheets_raw.get("sheets", [])
+                if s["properties"]["title"] == fixups.spec.SHEET_LEDGER
+            ),
+            None,
+        )
+        if rows != CONVERTED_LEDGER_ROWS:
+            raise RawError(
+                f"Ledger の行数が {rows}（変換の直後は {CONVERTED_LEDGER_ROWS}）。"
+                "後直しを送った・使い始めた台帳には当てない（行数の固定で行が消える）"
+            )
     meta = {"spreadsheetId": sheets_raw.get("spreadsheetId"), "sheets": sheets}
     if kind == "study":
         if samples_raw is None:
@@ -264,8 +283,11 @@ def build_after(
             "rows": props.get("gridProperties", {}).get("rowCount"),
             "conditionalRules": [
                 [
-                    fixups.a1_of(rule["ranges"][0]),
-                    rule["booleanRule"]["condition"]["values"][0]["userEnteredValue"],
+                    ",".join(fixups.a1_of(r) for r in rule["ranges"]),
+                    ",".join(
+                        v.get("userEnteredValue", "")
+                        for v in rule["booleanRule"]["condition"]["values"]
+                    ),
                     *fixups.rule_colors(rule["booleanRule"].get("format", {})),
                 ]
                 for rule in sheet.get("conditionalFormats", [])
@@ -298,6 +320,11 @@ def build_after(
                 "調査の雛形は --samples（見本を消した後の見本の範囲の読み）が要る"
             )
         samples = cell_table(samples_raw)
+        wanted = {name.partition("!")[0] for name in fixups.sample_ranges()}
+        if not wanted <= set(samples):
+            raise RawError(
+                f"見本の範囲のシートを読んでいない: {sorted(wanted - set(samples))}"
+            )
         after["sampleCells"] = sum(
             1
             for name in fixups.sample_ranges()
@@ -386,6 +413,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                         if args.file == "study"
                         else None,
                         "props": {"fields": PROPS_FIELDS},
+                        # 台帳の後直しの後に Ledger の行 1001 に書く値（Task 4 の Step 5）
+                        "textProbeWrite": fixups.TEXT_PROBE_WRITE
+                        if args.file == "ledger"
+                        else None,
                         "cells": {
                             "ranges": fixups.readback_ranges(wb, kind=args.file),
                             "fields": CELL_FIELDS,

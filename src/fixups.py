@@ -791,7 +791,11 @@ def build_stages(
     調査の雛形: 3 段（1. 設定 → 表示形式 → 入力規則 → 条件付き書式 → lang を隠す → 見本の
     データを入れる、2. 図〔見本が計算された後〕、3. 見本のデータを消す）。見本は、入れる範囲が
     全部空だと確かめた印（`sampleRangeEmpty`）があるときだけ入れる。**2 段目が失敗しても
-    3 段目は必ず送る。**
+    3 段目は必ず送る。** 1 段目（分けて送ったならその全部）が success でなければ 2・3 段目を
+    送らない。段を 1 つでも送ったファイルに `build_stages` を組み直さない（meta の条件付き
+    書式の数と図の ID が古く、二重に入る）。途中で失敗したファイルは、見本が残っていないかを
+    読んでから捨て、新しく上げ直す（R-17）。照らした台帳（行 1001 に「001」を書いたもの）は
+    配らない（完成物は P4 で新しく作る）。
     """
     common = [
         *_settings_requests(language),
@@ -1076,7 +1080,7 @@ def _check(wb: Workbook, kind: str, language: str, after_path: Path) -> int:
     counted = (
         f"シート {len(sheets)}・"
         f"入力規則 {sum(len(s['validations']) for s in sheets)}・"
-        f"条件付き書式 {sum(len(s['conditionalFormulas']) for s in sheets)}・"
+        f"条件付き書式 {sum(len(s['conditionalRules']) for s in sheets)}・"
         f"表示形式 {len(expected['numberFormats'])}・"
         f"図 {len(expected['charts'])}・"
         f"行の高さ {sum(len(s['rowHeights']) for s in expected['layout'].values())}"

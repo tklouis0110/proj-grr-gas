@@ -348,3 +348,64 @@ def test_validation_corners_carry_the_formula_seen_from_that_cell():
     inputs = want["sheets"]["Input"]["validations"]
     assert inputs["K6"][2] == ["=AND(ISNUMBER(K6),K6>=-1E+307,K6<=1E+307)"]
     assert inputs["B4"][2] == ["=AND(ISNUMBER(B4),B4>=-1E+307,B4<=1E+307)"]
+
+
+def _readback(kind):
+    from tools import fixups_readback as fr
+
+    return fr.readback_path(kind)
+
+
+@pytest.mark.parametrize("kind", ["study", "ledger"])
+def test_cli_check_reads_the_google_readback_and_the_before_one(kind, capsys):
+    """`python -m src.fixups --check` が照らし終えて 0・1 を返す（KeyError で落ちない）。"""
+    after = _readback(kind)
+    assert fixups.main(["--file", kind, "--check", str(after)]) == 0
+    assert "定義と同じ" in capsys.readouterr().out
+    before = after.with_name(after.name.replace(".after.", ".before."))
+    assert fixups.main(["--file", kind, "--check", str(before)]) == 1
+    assert "食い違い" in capsys.readouterr().out
+
+
+def test_cli_writes_the_stages_and_refuses_bad_arguments(tmp_path, capsys):
+    import json
+
+    wb = build_ledger()
+    meta = tmp_path / "meta.json"
+    meta.write_text(json.dumps(_meta(wb)), encoding="utf-8")
+    out = tmp_path / "fx"
+    assert (
+        fixups.main(["--file", "ledger", "--meta", str(meta), "--out", str(out)]) == 0
+    )
+    assert [p.name for p in out.iterdir()] == ["fixups-1.json"]
+    with pytest.raises(SystemExit):
+        fixups.main(["--file", "ledger", "--meta", str(meta)])  # --out が無い
+    meta.write_text(json.dumps({"sheets": {}}), encoding="utf-8")
+    assert (
+        fixups.main(["--file", "ledger", "--meta", str(meta), "--out", str(out)]) == 1
+    )
+    assert "シートが無い" in capsys.readouterr().err
+
+
+def test_check_names_row_height_locale_and_missing_sheet_drift():
+    want, after = _perfect_after("study")
+    after["layout"]["Report"]["rowHeights"]["14"] += 2
+    after["locale"] = "en_US"
+    del after["sheets"]["Coef"]
+    problems = fixups.check_readback(want, after)
+    assert len(problems) == 3
+    assert problems[0].startswith("ロケール")
+    assert any(p.startswith("Coef: 読み戻しにシートが無い") for p in problems)
+    assert any(p.startswith("Report 行 14 の高さ") for p in problems)
+
+
+def test_unknown_validations_stop_instead_of_passing_silently():
+    from openpyxl.worksheet.datavalidation import DataValidation
+
+    with pytest.raises(fixups.FixupError, match="未知の入力規則の種類"):
+        fixups._validation_condition(DataValidation(type="textLength"), "B4")
+    odd = DataValidation(
+        type="decimal", operator="notBetween", formula1="0", formula2="1"
+    )
+    with pytest.raises(fixups.FixupError, match="未知の入力規則の比べ方"):
+        fixups._validation_condition(odd, "B4")
