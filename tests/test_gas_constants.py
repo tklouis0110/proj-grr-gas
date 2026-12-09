@@ -83,7 +83,23 @@ def test_ledger_columns_follow_the_spec(data: dict) -> None:
     assert ledger["sheet"] == "Ledger"
     assert (ledger["firstRow"], ledger["maxRows"], ledger["warnRows"]) == (2, 1000, 950)
     assert ledger["idColumn"] == 27  # study_id は AA 列
-    assert ledger["textFormatColumns"] == ["gauge_id"]
+    # 台帳の生成器が文字の形式（@）にした列の全部（手で書いた期待値）
+    assert ledger["textFormatColumns"] == [
+        "gauge_id",
+        "gauge_name",
+        "characteristic",
+        "unit",
+        "method",
+        "basis",
+        "verdict",
+        "performed_by",
+        "study_url",
+        "study_id",
+    ]
+    assert ledger["transferNames"] == ["R_VERDICT", "CFG_LEDGER_URL"]
+    # 2000-01-01 と 2100-12-31 の通し番号（1899-12-30 が 0）
+    assert ledger["studyDateSerials"] == [36526, 73415]
+    assert ledger["studyDateYears"] == [2000, 2100]
     # 手で書いた期待値（spec §5.2 の中身の列）
     assert ledger["sources"]["grr_pct"] == "R_GRR_PCT"
     assert ledger["sources"]["verdict"] == "R_VERDICT"

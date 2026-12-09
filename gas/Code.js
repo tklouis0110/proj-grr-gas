@@ -18,6 +18,11 @@
  * oauthScopes（spreadsheets・script.container.ui）。メニューの初回は利用者の承認が要る（R-16）。
  */
 
+// 測る順番の乱数の種（今の時刻のミリ秒をこの数で割った余り。Order の B6 に残す）
+var GRR_SEED_MODULUS = 1000000000;
+// 報告の PDF の窓の大きさ（ピクセル）
+var GRR_PDF_DIALOG = { width: 460, height: 90 };
+
 function onOpen() {
   var book = SpreadsheetApp.getActiveSpreadsheet();
   grrSafely_('メニュー', function () {
@@ -59,7 +64,7 @@ function grrSafely_(label, work) {
     work();
     return true;
   } catch (error) {
-    console.error('GRR: ' + label + 'を直せませんでした: ' + error);
+    console.error('GRR: ' + label + 'で失敗しました: ' + error);
     return false;
   }
 }
@@ -277,18 +282,26 @@ function grrMakeOrder() {
   var title = grrText_(book, 'order.title');
   try {
     var sizes = Object.keys(constants.sizes);
-    var values = grrReadNames_(book, sizes.concat(constants.appraiserNames));
+    var missing = [];
+    var values = grrReadNames_(book, sizes.concat(constants.appraiserNames), missing);
+    if (missing.length) {
+      grrAlert_(title, GrrLogic.format(grrText_(book, 'order.names'), { names: missing.join(', ') }));
+      return;
+    }
     if (!GrrLogic.sizesOk(values, constants.sizes)) {
       grrAlert_(title, grrText_(book, 'order.config'));
       return;
     }
     var sheet = book.getSheetByName(constants.sheets.order);
+    if (!sheet) {
+      throw new Error('シート ' + constants.sheets.order + ' が無い');
+    }
     var existing = sheet.getRange(order.firstSequenceRow, order.firstColumn).getValue();
     if (existing !== '' && !grrConfirm_(title, grrText_(book, 'order.confirm'))) {
       grrAlert_(title, grrText_(book, 'order.cancelled'));
       return;
     }
-    var seed = Date.now() % 1000000000;
+    var seed = Date.now() % GRR_SEED_MODULUS;
     var made = GrrLogic.makeOrder(values.CFG_APPRAISERS, values.CFG_PARTS, values.CFG_TRIALS, seed, order);
     var names = constants.appraiserNames.map(function (name, index) {
       var value = values[name];
@@ -298,7 +311,7 @@ function grrMakeOrder() {
     constants.orderLabels.forEach(function (label) {
       text[label[2]] = grrText_(book, label[2]);
     });
-    var grid = GrrLogic.orderGrid(made, seed, new Date(), names, text, order);
+    var grid = GrrLogic.orderGrid(made, seed, new Date(), names, text, order, constants.orderLabels);
     var range = sheet.getRange(
       order.seedRow,
       order.firstColumn,
@@ -318,7 +331,7 @@ function grrMakeOrder() {
 
 /** 転記で読む名前付き範囲（台帳の列の読み先と、止める理由を決めるもの）。 */
 function grrTransferNames_() {
-  var names = ['R_VERDICT', 'CFG_LEDGER_URL'];
+  var names = GRR_CONSTANTS.ledger.transferNames.slice();
   var sources = GRR_CONSTANTS.ledger.sources;
   Object.keys(sources).forEach(function (key) {
     var source = sources[key];
@@ -343,7 +356,7 @@ function grrTransfer() {
       grrAlert_(title, GrrLogic.format(grrText_(book, 'transfer.names'), { names: missing.join(', ') }));
       return;
     }
-    var problem = GrrLogic.transferProblem(values, constants.verdicts);
+    var problem = GrrLogic.transferProblem(values, constants.verdicts, ledger);
     if (problem) {
       var report = book.getSheetByName(constants.sheets.report);
       var reason = report ? report.getRange(constants.reasonCell).getDisplayValue() : '';
@@ -363,6 +376,12 @@ function grrTransfer() {
       grrAlert_(title, grrText_(book, 'transfer.ledger_sheet'));
       return;
     }
+    // 古い版の雛形と列の違う台帳に書くと、値が黙って別の列に入る
+    var columns = sheet.getLastColumn();
+    if (columns !== ledger.columns.length) {
+      grrAlert_(title, GrrLogic.format(grrText_(book, 'transfer.ledger_columns'), { found: columns, wanted: ledger.columns.length }));
+      return;
+    }
     // 日付は時刻で書くので、タイムゾーンが違うと台帳で 1 日ずれる
     var zones = { study: book.getSpreadsheetTimeZone(), ledger: target.getSpreadsheetTimeZone() };
     if (zones.study !== zones.ledger) {
@@ -372,13 +391,27 @@ function grrTransfer() {
     var last = sheet.getLastRow();
     var ids = last >= ledger.firstRow ? sheet.getRange(ledger.firstRow, ledger.idColumn, last - ledger.firstRow + 1, 1).getValues() : [];
     var row = GrrLogic.findStudyRow(ids, book.getId(), ledger.firstRow);
+    var next = GrrLogic.nextRow(ids, ledger.firstRow);
     if (row) {
+      var existing = sheet.getRange(row, 1, 1, ledger.columns.length);
+      if (!GrrLogic.sameStudy(existing.getValues()[0], values, ledger)) {
+        var shown = existing.getDisplayValues()[0];
+        grrAlert_(
+          title,
+          GrrLogic.format(grrText_(book, 'transfer.reused'), {
+            row: row,
+            gauge: shown[ledger.columns.indexOf('gauge_id')],
+            date: shown[ledger.columns.indexOf('study_date')],
+          })
+        );
+        return;
+      }
       if (!grrConfirm_(title, GrrLogic.format(grrText_(book, 'transfer.confirm'), { row: row }))) {
         grrAlert_(title, grrText_(book, 'transfer.cancelled'));
         return;
       }
     } else {
-      row = Math.max(last + 1, ledger.firstRow);
+      row = next;
       // 後直しは Ledger を 2,001 行にした。シートの外には書けない（本物は範囲の誤りで投げる）
       if (row > sheet.getMaxRows()) {
         grrAlert_(title, GrrLogic.format(grrText_(book, 'transfer.full'), { rows: sheet.getMaxRows() }));
@@ -397,7 +430,12 @@ function grrTransfer() {
     });
     sheet.getRange(row, 1, 1, line.length).setValues([line]);
     SpreadsheetApp.flush();
-    var count = Math.max(last, row) - ledger.firstRow + 1;
+    // 同時に転記した人と同じ行を取っていないか、書いた行を読み直して確かめる
+    if (String(sheet.getRange(row, ledger.idColumn).getValue()) !== String(book.getId())) {
+      grrAlert_(title, GrrLogic.format(grrText_(book, 'transfer.collision'), { row: row }));
+      return;
+    }
+    var count = Math.max(next - 1, row) - ledger.firstRow + 1;
     var message = GrrLogic.format(grrText_(book, 'transfer.done'), { row: row });
     var notice = GrrLogic.ledgerNotice(count, ledger);
     if (notice) {
@@ -416,10 +454,19 @@ function grrTransfer() {
 function grrShowPdf() {
   var book = SpreadsheetApp.getActiveSpreadsheet();
   var constants = GRR_CONSTANTS;
-  var report = book.getSheetByName(constants.sheets.report);
-  var url = GrrLogic.fillTemplate(constants.pdf, book.getId(), report.getSheetId());
-  var html = HtmlService.createHtmlOutput(GrrLogic.pdfHtml(url, grrText_(book, 'pdf.link')))
-    .setWidth(460)
-    .setHeight(90);
-  SpreadsheetApp.getUi().showModalDialog(html, grrText_(book, 'pdf.title'));
+  var title = grrText_(book, 'pdf.title');
+  try {
+    var report = book.getSheetByName(constants.sheets.report);
+    if (!report) {
+      throw new Error('シート ' + constants.sheets.report + ' が無い');
+    }
+    var url = GrrLogic.fillTemplate(constants.pdf, book.getId(), report.getSheetId());
+    var html = HtmlService.createHtmlOutput(GrrLogic.pdfHtml(url, grrText_(book, 'pdf.link')))
+      .setWidth(GRR_PDF_DIALOG.width)
+      .setHeight(GRR_PDF_DIALOG.height);
+    SpreadsheetApp.getUi().showModalDialog(html, title);
+  } catch (error) {
+    console.error('GRR: 報告の PDF を出せませんでした: ' + error);
+    grrAlert_(title, GrrLogic.format(grrText_(book, 'error'), { error: error && error.message ? error.message : error }));
+  }
 }

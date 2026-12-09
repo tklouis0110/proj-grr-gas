@@ -77,6 +77,7 @@ function ready() {
   return {
     R_VERDICT: 'PASS',
     CFG_GAUGE_ID: '001',
+    CFG_GAUGE_NAME: 'ノギス',
     CFG_STUDY_DATE: new Date('2026-12-01T00:00:00+07:00'),
     CFG_LEDGER_URL: 'https://docs.google.com/spreadsheets/d/1HlQ1giidZrPmPluFfqLcvjSzlBC2BimvFSHY1Z-EvM0/edit',
   };
@@ -84,21 +85,30 @@ function ready() {
 
 test('転記の前に止める理由（spec §5.5 の 1）: 判定・番号・番号が文字・空白・調査日・台帳の URL の順', () => {
   const verdicts = ['PASS', 'COND', 'FAIL'];
-  assert.equal(L.transferProblem(ready(), verdicts), null);
-  assert.equal(L.transferProblem(Object.assign(ready(), { R_VERDICT: 'COND' }), verdicts), null);
-  assert.equal(L.transferProblem(Object.assign(ready(), { R_VERDICT: 'NA' }), verdicts), 'transfer.verdict');
-  assert.equal(L.transferProblem(Object.assign(ready(), { R_VERDICT: '#REF!' }), verdicts), 'transfer.verdict');
-  assert.equal(L.transferProblem(Object.assign(ready(), { CFG_GAUGE_ID: '' }), verdicts), 'transfer.gauge_id');
-  assert.equal(L.transferProblem(Object.assign(ready(), { CFG_GAUGE_ID: ' 001' }), verdicts), 'transfer.gauge_space');
-  assert.equal(L.transferProblem(Object.assign(ready(), { CFG_GAUGE_ID: '001　' }), verdicts), 'transfer.gauge_space');
-  assert.equal(L.transferProblem(Object.assign(ready(), { CFG_GAUGE_ID: 7 }), verdicts), 'transfer.gauge_text');
-  assert.equal(L.transferProblem(Object.assign(ready(), { CFG_GAUGE_ID: 1 }), verdicts), 'transfer.gauge_text');
-  assert.equal(L.transferProblem(Object.assign(ready(), { CFG_STUDY_DATE: '' }), verdicts), 'transfer.study_date');
-  assert.equal(L.transferProblem(Object.assign(ready(), { CFG_STUDY_DATE: '2026-12-01' }), verdicts), 'transfer.study_date');
-  assert.equal(L.transferProblem(Object.assign(ready(), { CFG_STUDY_DATE: 0 }), verdicts), 'transfer.study_date');
-  assert.equal(L.transferProblem(Object.assign(ready(), { CFG_STUDY_DATE: 46357 }), verdicts), null);
-  assert.equal(L.transferProblem(Object.assign(ready(), { CFG_LEDGER_URL: '' }), verdicts), 'transfer.ledger_url');
-  assert.equal(L.transferProblem(Object.assign(ready(), { CFG_LEDGER_URL: 'x' }), verdicts), 'transfer.ledger_url');
+  assert.equal(L.transferProblem(ready(), verdicts, C.ledger), null);
+  assert.equal(L.transferProblem(Object.assign(ready(), { R_VERDICT: 'COND' }), verdicts, C.ledger), null);
+  assert.equal(L.transferProblem(Object.assign(ready(), { R_VERDICT: 'NA' }), verdicts, C.ledger), 'transfer.verdict');
+  assert.equal(L.transferProblem(Object.assign(ready(), { R_VERDICT: '#REF!' }), verdicts, C.ledger), 'transfer.verdict');
+  assert.equal(L.transferProblem(Object.assign(ready(), { CFG_GAUGE_ID: '' }), verdicts, C.ledger), 'transfer.gauge_id');
+  assert.equal(L.transferProblem(Object.assign(ready(), { CFG_GAUGE_ID: ' 001' }), verdicts, C.ledger), 'transfer.gauge_space');
+  assert.equal(L.transferProblem(Object.assign(ready(), { CFG_GAUGE_ID: '001　' }), verdicts, C.ledger), 'transfer.gauge_space');
+  assert.equal(L.transferProblem(Object.assign(ready(), { CFG_GAUGE_ID: 7 }), verdicts, C.ledger), 'transfer.gauge_text');
+  assert.equal(L.transferProblem(Object.assign(ready(), { CFG_GAUGE_ID: 1 }), verdicts, C.ledger), 'transfer.gauge_text');
+  assert.equal(L.transferProblem(Object.assign(ready(), { CFG_STUDY_DATE: '' }), verdicts, C.ledger), 'transfer.study_date');
+  assert.equal(L.transferProblem(Object.assign(ready(), { CFG_STUDY_DATE: '2026-12-01' }), verdicts, C.ledger), 'transfer.study_date');
+  assert.equal(L.transferProblem(Object.assign(ready(), { CFG_STUDY_DATE: 0 }), verdicts, C.ledger), 'transfer.study_date');
+  assert.equal(L.transferProblem(Object.assign(ready(), { CFG_STUDY_DATE: 46357 }), verdicts, C.ledger), null);
+  // 計測器の名前も必須（spec §5.2）。調査日は 2000〜2100 年だけ（通し番号 36526〜73415）
+  assert.equal(L.transferProblem(Object.assign(ready(), { CFG_GAUGE_NAME: '' }), verdicts, C.ledger), 'transfer.gauge_name');
+  assert.equal(L.transferProblem(Object.assign(ready(), { CFG_GAUGE_NAME: '  ' }), verdicts, C.ledger), 'transfer.gauge_name');
+  for (const bad of [1, 2026, 20261209, 36525, 73416, new Date('1999-12-31T00:00:00+07:00'), new Date('2569-12-01T00:00:00+07:00')]) {
+    assert.equal(L.transferProblem(Object.assign(ready(), { CFG_STUDY_DATE: bad }), verdicts, C.ledger), 'transfer.study_date', String(bad));
+  }
+  for (const good of [36526, 73415, new Date('2000-01-01T00:00:00+07:00'), new Date('2100-12-31T00:00:00+07:00')]) {
+    assert.equal(L.transferProblem(Object.assign(ready(), { CFG_STUDY_DATE: good }), verdicts, C.ledger), null, String(good));
+  }
+  assert.equal(L.transferProblem(Object.assign(ready(), { CFG_LEDGER_URL: '' }), verdicts, C.ledger), 'transfer.ledger_url');
+  assert.equal(L.transferProblem(Object.assign(ready(), { CFG_LEDGER_URL: 'x' }), verdicts, C.ledger), 'transfer.ledger_url');
 });
 
 test('台帳の行: spec §5.2 の 27 列の順。数は丸めず、無ければ空。番号は文字。方式と分母はリストの値だけ', () => {
@@ -149,6 +159,33 @@ test('台帳の行: spec §5.2 の 27 列の順。数は丸めず、無ければ
   assert.equal(odd[24], 46357); // 期限が通し番号で読めたときは、そのまま書く（台帳の列が日付の形式）
   assert.equal(odd[1], '');
   assert.equal(odd[23], '');
+});
+
+test('「=」で始まる文字の列は先頭に \' を置く（台帳で式にしない）。ほかの記号は触れない', () => {
+  const values = { CFG_GAUGE_ID: '=IMPORTRANGE(1)', CFG_GAUGE_NAME: '+5', CFG_CHAR: '-外径', CFG_UNIT: '=', CFG_PERFORMED_BY: '品質' };
+  const row = L.buildLedgerRow(values, C.ledger, { now: new Date(), url: 'u', id: 'i' }, { methods: C.methods, bases: C.bases });
+  assert.deepEqual(row.slice(2, 6), ["'=IMPORTRANGE(1)", '+5', '-外径', "'="]);
+  assert.equal(row[23], '品質');
+});
+
+test('足す行: study_id の列の最後の空でない行の次（ほかの列だけの行には引きずられない）', () => {
+  assert.equal(L.nextRow([], 2), 2);
+  assert.equal(L.nextRow([['A'], ['B'], [''], ['']], 2), 4);
+  assert.equal(L.nextRow([[''], ['']], 2), 2);
+  assert.equal(L.nextRow([['A'], [''], ['C']], 2), 5);
+});
+
+test('同じ計測器・同じ調査日の行か（使い回したファイルの前の調査を書き直さない）', () => {
+  const at = (key) => C.ledger.columns.indexOf(key);
+  const day = new Date('2026-12-01T00:00:00+07:00');
+  const row = Array(27).fill('');
+  row[at('gauge_id')] = '001';
+  row[at('study_date')] = new Date(day.getTime());
+  assert.equal(L.sameStudy(row, { CFG_GAUGE_ID: '001', CFG_STUDY_DATE: day }, C.ledger), true);
+  assert.equal(L.sameStudy(row, { CFG_GAUGE_ID: '002', CFG_STUDY_DATE: day }, C.ledger), false);
+  assert.equal(L.sameStudy(row, { CFG_GAUGE_ID: '001', CFG_STUDY_DATE: new Date('2027-12-01T00:00:00+07:00') }, C.ledger), false);
+  row[at('study_date')] = 46357;
+  assert.equal(L.sameStudy(row, { CFG_GAUGE_ID: '001', CFG_STUDY_DATE: 46357 }, C.ledger), true);
 });
 
 test('同じ調査の行を探す: study_id の列で最初に当たる行。空の ID は当てない', () => {
@@ -211,7 +248,7 @@ test('測る順番の格子: 種・見出し・測定者 × 回 の行（盲検�
     'order.sequence': 'Q', 'order.blind': 'B', 'order.part': 'P', 'order.caution': 'X',
   };
   const created = new Date('2026-12-09T10:00:00+07:00');
-  const grid = L.orderGrid(made, 99, created, ['山田', 'B', 'C'], text, C.order);
+  const grid = L.orderGrid(made, 99, created, ['山田', 'B', 'C'], text, C.order, C.orderLabels);
   assert.equal(grid.length, 24); // 行 6〜29
   assert.ok(grid.every((line) => line.length === 12)); // A〜L
   const at = (row, column) => grid[row - 6][column - 1];

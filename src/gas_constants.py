@@ -20,11 +20,14 @@ import functools
 import json
 import sys
 from collections.abc import Sequence
+from datetime import date
 from pathlib import Path
 
 from openpyxl.workbook import Workbook
 
 from . import fixups, i18n, printing, spec
+from .layout import NF_TEXT
+from .ledger_book import LEDGER_FORMATS
 from .workbook import build_study
 
 HEADER = (
@@ -91,9 +94,19 @@ LEDGER_NUMBER_COLUMNS = (
     "r_out",
 )
 LEDGER_DATE_COLUMNS = ("transferred_at", "study_date", "due_date")
-LEDGER_TEXT_FORMAT_COLUMNS = (
-    "gauge_id",
-)  # 書く前に `@` を置く列（R-19。1,002 行目から先も）
+# 書く前に `@` を置く列: 台帳の生成器が文字の形式にした列の全部（R-19。後直しが書式を写したのは
+# 2,001 行までなので、それより先の行と、人が足した行も「001」を文字のまま書く）
+LEDGER_TEXT_FORMAT_COLUMNS = tuple(
+    key for key in spec.LEDGER_COLUMNS if LEDGER_FORMATS.get(key) == NF_TEXT
+)
+# 転記で読む名前のうち、台帳の列の読み先でないもの（止める理由を決める）
+TRANSFER_NAMES = ("R_VERDICT", "CFG_LEDGER_URL")
+# 調査日の範囲（spec の入力規則と同じ年。通し番号は 1899-12-30 が 0）
+_EPOCH = date(1899, 12, 30)
+STUDY_DATE_SERIALS = (
+    (date(spec.STUDY_DATE_MIN_YEAR, 1, 1) - _EPOCH).days,
+    (date(spec.STUDY_DATE_MAX_YEAR, 12, 31) - _EPOCH).days,
+)
 LEDGER_WARN_ROWS = (
     950  # 転記の行がこの数以上なら知らせる（R-23。Latest は 1,000 行まで）
 )
@@ -238,6 +251,9 @@ def _ledger() -> dict:
     for key, source in LEDGER_SOURCES.items():
         if not source.startswith("@") and source not in names:
             raise ConstantsError(f"台帳の {key} の読み先 {source} が名前付き範囲に無い")
+    for name in TRANSFER_NAMES:
+        if name not in names:
+            raise ConstantsError(f"転記で読む {name} が名前付き範囲に無い")
     return {
         "sheet": spec.SHEET_LEDGER,
         "columns": list(spec.LEDGER_COLUMNS),
@@ -245,6 +261,9 @@ def _ledger() -> dict:
         "numberColumns": list(LEDGER_NUMBER_COLUMNS),
         "dateColumns": list(LEDGER_DATE_COLUMNS),
         "textFormatColumns": list(LEDGER_TEXT_FORMAT_COLUMNS),
+        "transferNames": list(TRANSFER_NAMES),
+        "studyDateSerials": list(STUDY_DATE_SERIALS),
+        "studyDateYears": [spec.STUDY_DATE_MIN_YEAR, spec.STUDY_DATE_MAX_YEAR],
         "firstRow": spec.LEDGER_FIRST_ROW,
         "maxRows": spec.LEDGER_MAX_ROWS,
         "warnRows": LEDGER_WARN_ROWS,
@@ -280,7 +299,7 @@ def constants() -> dict:
             "CFG_PARTS": [spec.MIN_PARTS, spec.MAX_PARTS],
             "CFG_TRIALS": [spec.MIN_TRIALS, spec.MAX_TRIALS],
         },
-        "appraiserNames": ["CFG_NAME_A", "CFG_NAME_B", "CFG_NAME_C"],
+        "appraiserNames": [f"CFG_NAME_{letter}" for letter in spec.APPRAISERS],
         "appraiserLetters": list(spec.APPRAISERS),
         "ledger": _ledger(),
         "order": ORDER,

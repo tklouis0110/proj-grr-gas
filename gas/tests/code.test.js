@@ -294,7 +294,12 @@ test('転記: 台帳の末尾に spec §5.2 の 27 列の行を書く（番号�
   const { writes, state: after } = emulate(baseState(), 'menu:grrTransfer');
   assert.deepEqual(writes.errors, []);
   assert.deepEqual(writes.opened, [LEDGER_ID]);
-  assert.deepEqual(writes.formats, [{ book: LEDGER_ID, sheet: 'Ledger', row: 2, column: 3, pattern: '@' }]);
+  // 文字の形式の列（台帳の生成器が @ にした 10 列）に @ を置いてから書く
+  assert.deepEqual(
+    writes.formats.map((f) => [f.row, f.column, f.pattern]),
+    C.ledger.textFormatColumns.map((key) => [2, C.ledger.columns.indexOf(key) + 1, '@'])
+  );
+  assert.equal(writes.formats.length, 10);
   assert.deepEqual(ledgerRow(after, 2), [
     date('2026-12-09T03:00:00.000Z'),
     date('2026-11-30T17:00:00.000Z'),
@@ -337,6 +342,8 @@ test('転記: 判定が NA なら台帳を開かず、Report の理由の文を�
 
 for (const [what, change, message] of [
   ['計測器の番号が空', (s) => { s.sheets.Config.cells['5,2'] = ''; }, /計測器の番号が空/],
+  ['計測器の名前が空', (s) => { s.sheets.Config.cells['6,2'] = ''; }, /計測器の名前が空/],
+  ['調査日が 2000〜2100 年の外（仏暦 2569 年）', (s) => { s.sheets.Config.cells['18,2'] = date('2569-12-01T00:00:00+07:00'); }, /調査日が日付でない/],
   ['計測器の番号が数（「001」を貼って 1 になった）', (s) => { s.sheets.Config.cells['5,2'] = 1; }, /文字ではありません/],
   ['転記で読む名前付き範囲が無い', (s) => { delete s.names.R_GRR_PCT; delete s.names.R_NDC; }, /名前付き範囲がないので転記しません: R_GRR_PCT, R_NDC/],
   ['台帳とタイムゾーンが違う', (s) => { s.ledgers[LEDGER_ID].timeZone = 'Asia/Tokyo'; }, /（Asia\/Bangkok）と台帳（Asia\/Tokyo）のタイムゾーンが違います/],
@@ -405,8 +412,82 @@ test('転記: 台帳の行が 950 行に届いたら知らせ、1,000 行を超�
   const b = emulate(over, 'menu:grrTransfer');
   assert.equal(b.writes.grids[0].row, 1002);
   assert.deepEqual(b.writes.formats[0], { book: LEDGER_ID, sheet: 'Ledger', row: 1002, column: 3, pattern: '@' });
+  assert.equal(ledgerRow(b.state, 1002)[2], '001');
   assert.match(b.writes.alerts[0].message, /1,001 行|1001 行/);
   assert.match(b.writes.alerts[0].message, /Latest に出ません/);
+});
+
+test('転記: 台帳の行 1001 に study_id の無い値（後直しの確かめの「001」）があっても、足すのは study_id の次の行', () => {
+  const state = baseState();
+  const cells = state.ledgers[LEDGER_ID].sheets.Ledger.cells;
+  cells['1001,3'] = '001';
+  cells['1001,7'] = 1;
+  const { writes } = emulate(state, 'menu:grrTransfer');
+  assert.equal(writes.grids[0].row, 2);
+  assert.equal(writes.alerts[0].message, '台帳の 2 行目に書きました。');
+});
+
+test('転記: 同じファイルを別の計測器に使い回したら、前の調査の行を書き直さずに止める（はいを押せない）', () => {
+  const first = emulate(baseState(), 'menu:grrTransfer').state;
+  first.sheets.Config.cells['5,2'] = '002';
+  const { writes, state: after } = emulate(first, 'menu:grrTransfer');
+  assert.equal(writes.grids.length, 0);
+  assert.match(writes.alerts[0].message, /台帳の 2 行目は、このファイルから転記した別の調査（計測器 001・調査日 2026-11-30）/);
+  assert.equal(ledgerRow(after, 2)[2], '001');
+  const nextYear = emulate(baseState(), 'menu:grrTransfer').state;
+  nextYear.sheets.Config.cells['18,2'] = date('2027-12-01T00:00:00+07:00');
+  assert.match(emulate(nextYear, 'menu:grrTransfer').writes.alerts[0].message, /別の調査/);
+});
+
+test('転記: 台帳の Ledger の列の数が 27 でなければ書かない（古い版の雛形と新しい台帳）', () => {
+  const state = baseState();
+  state.ledgers[LEDGER_ID].sheets.Ledger.cells['1,28'] = '足した列';
+  const { writes } = emulate(state, 'menu:grrTransfer');
+  assert.equal(writes.grids.length, 0);
+  assert.match(writes.alerts[0].message, /列の数が 28 で、このファイルが書く 27 列と違います/);
+});
+
+test('転記: 書いた行を読み直して別の調査の ID なら（同時の転記）知らせる', () => {
+  const { writes } = emulate(baseState(), 'menu:grrTransfer', {
+    afterLedgerGrid: ({ row, cells }) => cells.set(`${row},27`, 'SOMEONE_ELSE'),
+  });
+  assert.match(writes.alerts[0].message, /台帳の 2 行目に書いた後で読み直すと、別の調査の行でした/);
+});
+
+test('転記: 「=」で始まる計測器の名前は台帳で文字のまま（式にしない）', () => {
+  const state = baseState();
+  state.sheets.Config.cells['6,2'] = '=HYPERLINK("x")';
+  const { state: after } = emulate(state, 'menu:grrTransfer');
+  assert.equal(ledgerRow(after, 2)[3], '=HYPERLINK("x")');
+});
+
+test('転記: 判定が数式の誤りで理由の文も空なら、判定の値を窓に出す', () => {
+  const state = baseState();
+  state.sheets.Report.cells['5,26'] = '#REF!';
+  const { writes } = emulate(state, 'menu:grrTransfer');
+  assert.deepEqual(writes.opened, []);
+  assert.equal(writes.alerts[0].message, '判定が出ていないので転記しません: #REF!');
+});
+
+test('測る順番: 名前付き範囲が無ければ名前を出して止める・Order が無ければ誤りの窓', () => {
+  const noName = baseState();
+  delete noName.names.CFG_PARTS;
+  const a = emulate(noName, 'menu:grrMakeOrder');
+  assert.equal(a.writes.grids.length, 0);
+  assert.match(a.writes.alerts[0].message, /名前付き範囲がないので、測る順番を作りません: CFG_PARTS/);
+  const noSheet = baseState();
+  delete noSheet.sheets.Order;
+  const b = emulate(noSheet, 'menu:grrMakeOrder');
+  assert.match(b.writes.alerts[0].message, /うまくいきませんでした: シート Order が無い/);
+  assert.equal(b.writes.errors.length, 1);
+});
+
+test('報告の PDF: Report が無ければ誤りの窓（生の誤りを出さない）', () => {
+  const state = baseState();
+  delete state.sheets.Report;
+  const { writes } = emulate(state, 'menu:grrShowPdf');
+  assert.equal(writes.dialogs.length, 0);
+  assert.match(writes.alerts[0].message, /うまくいきませんでした: シート Report が無い/);
 });
 
 test('転記: 英語で選んでいれば窓の文も英語', () => {

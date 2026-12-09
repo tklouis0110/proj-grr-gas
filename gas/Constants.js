@@ -531,6 +531,31 @@ var GRR_CONSTANTS = {
       "The Ledger sheet has no free rows ({rows} rows). Decide with the owner when to start a new ledger.",
       "ชีต Ledger ไม่มีแถวว่าง ({rows} แถว) โปรดตกลงกับเจ้าของว่าจะเริ่มทะเบียนใหม่เมื่อใด"
     ],
+    "transfer.gauge_name": [
+      "Config の計測器の名前が空なので転記しません。",
+      "The gauge name in Config is blank, so the study is not transferred.",
+      "ชื่อเครื่องมือวัดใน Config ว่าง จึงไม่ถ่ายโอน"
+    ],
+    "transfer.reused": [
+      "台帳の {row} 行目は、このファイルから転記した別の調査（計測器 {gauge}・調査日 {date}）です。書き直すと前の調査の行が消えるので転記しません。新しい調査は雛形の「コピーを作成」で新しいファイルにしてください。",
+      "Row {row} of the ledger is another study transferred from this file (gauge {gauge}, study date {date}). Overwriting it would erase that study, so the study is not transferred. Make a new file for a new study with \"Make a copy\" of the template.",
+      "แถว {row} ของทะเบียนเป็นการศึกษาอื่นที่ถ่ายโอนจากไฟล์นี้ (เครื่องมือวัด {gauge} วันที่ศึกษา {date}) การเขียนทับจะลบการศึกษานั้น จึงไม่ถ่ายโอน โปรดสร้างไฟล์ใหม่สำหรับการศึกษาใหม่ด้วย \"ทำสำเนา\" จากแม่แบบ"
+    ],
+    "transfer.ledger_columns": [
+      "台帳の Ledger の列の数が {found} で、このファイルが書く {wanted} 列と違います。台帳と雛形の版を確かめてください。",
+      "The Ledger sheet has {found} columns, not the {wanted} columns this file writes. Check the versions of the ledger and the template.",
+      "ชีต Ledger มี {found} คอลัมน์ ไม่ตรงกับ {wanted} คอลัมน์ที่ไฟล์นี้เขียน โปรดตรวจสอบรุ่นของทะเบียนและแม่แบบ"
+    ],
+    "transfer.collision": [
+      "台帳の {row} 行目に書いた後で読み直すと、別の調査の行でした（同時に転記した人がいます）。台帳を確かめて、もう一度転記してください。",
+      "After writing row {row}, the ledger shows another study there (someone transferred at the same time). Check the ledger and transfer again.",
+      "หลังจากเขียนแถว {row} ทะเบียนแสดงการศึกษาอื่นในแถวนั้น (มีผู้อื่นถ่ายโอนพร้อมกัน) โปรดตรวจสอบทะเบียนแล้วถ่ายโอนอีกครั้ง"
+    ],
+    "order.names": [
+      "このファイルに次の名前付き範囲がないので、測る順番を作りません: {names}",
+      "This file is missing these named ranges, so the measuring order is not made: {names}",
+      "ไฟล์นี้ไม่มีช่วงที่ตั้งชื่อต่อไปนี้ จึงไม่สร้างลำดับการวัด: {names}"
+    ],
     "transfer.study_date": [
       "Config の調査日が日付でないので転記しません。",
       "The study date in Config is not a date, so the study is not transferred.",
@@ -777,7 +802,28 @@ var GRR_CONSTANTS = {
       "due_date"
     ],
     "textFormatColumns": [
-      "gauge_id"
+      "gauge_id",
+      "gauge_name",
+      "characteristic",
+      "unit",
+      "method",
+      "basis",
+      "verdict",
+      "performed_by",
+      "study_url",
+      "study_id"
+    ],
+    "transferNames": [
+      "R_VERDICT",
+      "CFG_LEDGER_URL"
+    ],
+    "studyDateSerials": [
+      36526,
+      73415
+    ],
+    "studyDateYears": [
+      2000,
+      2100
     ],
     "firstRow": 2,
     "maxRows": 1000,

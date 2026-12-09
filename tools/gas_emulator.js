@@ -23,7 +23,8 @@
 //   台帳（ledgers の値）は timeZone も持てる（無ければ調査ファイルと同じ）。
 //
 // 本物の癖を写すもの: 表示形式が @ でないセルに数字だけの文字（「001」）を書くと数になる（P2b の
-// TEXT_PROBE で Google が G1001 の「001」を 1 にした）。シートの行数（maxRows）の外の範囲は投げる。
+// TEXT_PROBE で Google が G1001 の「001」を 1 にした）。先頭の ' は文字の印として落とし、残りを文字の
+// まま持つ。シートの行数（maxRows）の外の範囲は投げる。
 //   日付の値は {"$date": "ISO の日時"} と書く（読むと Date、書いた Date も同じ形で出す）。
 'use strict';
 
@@ -100,8 +101,12 @@ function fakeBook(data, label, writes, extra) {
     const valueAt = (key) => (cells.has(key) ? cells.get(key) : '');
     const maxRows = sheetData.maxRows || 1000;
     // 本物（USER_ENTERED と同じ読み）: @ でないセルの数字だけの文字は数になる
-    const stored = (key, value) =>
-      typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value) && formats.get(key) !== '@' ? Number(value) : value;
+    const stored = (key, value) => {
+      if (typeof value === 'string' && value.charAt(0) === "'") {
+        return value.slice(1);
+      }
+      return typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value) && formats.get(key) !== '@' ? Number(value) : value;
+    };
     const sheet = {
       getName: () => name,
       getSheetId: () => sheetData.sheetId,
@@ -109,6 +114,15 @@ function fakeBook(data, label, writes, extra) {
         throw new Error(`図を読んだ（スクリプトは図に触れないはず。エミュレータ）: ${name}`);
       },
       getMaxRows: () => maxRows,
+      getLastColumn() {
+        let last = 0;
+        for (const [key, value] of cells) {
+          if (value !== '' && value !== null && value !== undefined) {
+            last = Math.max(last, Number(key.split(',')[1]));
+          }
+        }
+        return last;
+      },
       getLastRow() {
         let last = 0;
         for (const [key, value] of cells) {
@@ -165,6 +179,8 @@ function fakeBook(data, label, writes, extra) {
           getLastColumn: () => area.lastColumn,
           getValue: () => valueAt(`${area.row},${area.column}`),
           getValues: () => grid(valueAt),
+          getDisplayValues: () =>
+            grid((key) => (display.has(key) ? display.get(key) : isDate(valueAt(key)) ? valueAt(key).toISOString().slice(0, 10) : String(valueAt(key)))),
           getDisplayValue() {
             const key = `${area.row},${area.column}`;
             return display.has(key) ? display.get(key) : String(valueAt(key));
@@ -185,6 +201,10 @@ function fakeBook(data, label, writes, extra) {
               })
             );
             writes.grids.push({ book: label, sheet: name, row: area.row, column: area.column, values: values.map((line) => line.map(dump)) });
+            if (extra && extra.afterGrid) {
+              // 試験だけ: 書いた直後に別の実行が同じ行に書いたことを写す（同時の転記）
+              extra.afterGrid({ sheet: name, row: area.row, cells });
+            }
           },
           clearContent() {
             keys().forEach((key) => cells.delete(key));
@@ -260,7 +280,8 @@ function fakeBook(data, label, writes, extra) {
 /**
  * 状態の上でスクリプトを動かす。event は 'open'・'edit-language'・'menu:<関数の名前>'。
  * options: {value: 言語のセルに先に入れる値, oldValue: 編集の前の値, answers: ['YES', …]（確かめの窓の答え）,
- *           stuckLocale: ロケールが黙って替わらない, noProperties: プロパティが使えない}
+ *           stuckLocale: ロケールが黙って替わらない, noProperties: プロパティが使えない,
+ *           afterLedgerGrid: 台帳に setValues した直後に呼ぶ関数（試験だけ。同時の転記を写す）}
  * 返す: {writes, state}（state は書いた後の状態。同じ形なので次の出来事に渡せる）
  */
 function emulate(state, event, options = {}) {
@@ -281,7 +302,9 @@ function emulate(state, event, options = {}) {
   const study = fakeBook(state, 'study', writes, options);
   const ledgers = {};
   for (const [id, data] of Object.entries(state.ledgers || {})) {
-    ledgers[id] = fakeBook(Object.assign({ spreadsheetId: id, timeZone: state.timeZone }, data), id, writes, {});
+    ledgers[id] = fakeBook(Object.assign({ spreadsheetId: id, timeZone: state.timeZone }, data), id, writes, {
+      afterGrid: options.afterLedgerGrid,
+    });
   }
   const answers = (options.answers || []).slice();
   const properties = new Map(Object.entries(state.properties || {}));

@@ -59,6 +59,18 @@ var GrrLogic = (function () {
     return languages[index < 0 ? 0 : index];
   }
 
+  /**
+   * 調査日として書ける値: 年が years の範囲の Date か、serials の範囲の通し番号（spec の入力規則と
+   * 同じ 2000〜2100 年。入力規則を貼り付けで抜けた 20261209 や 2569 年を止める）。
+   */
+  function isStudyDate(value, serials, years) {
+    if (isDate(value)) {
+      var year = value.getFullYear();
+      return year >= years[0] && year <= years[1];
+    }
+    return isNumber(value) && value >= serials[0] && value <= serials[1];
+  }
+
   /** 3 言語の文の組のうち、今の文が組のどれかか（空・未定義も「組み込みのもの」と読む）。 */
   function isOurs(now, choices) {
     return now === '' || now === undefined || now === null || choices.indexOf(now) >= 0;
@@ -127,8 +139,9 @@ var GrrLogic = (function () {
    * 転記の前に止める理由（gas.json の文のキー）。無ければ null。
    * values は名前付き範囲の値（名前 → 値）。判定は数式の結果を読むだけ（R-24 の NA を含む）。
    * 計測器の番号は文字でなければ止める（「001」が数 1 になったセルを黙って別の計測器にしない。R-19）。
+   * 計測器の名前も必須（spec §5.2）。ledger は台帳の定数（調査日の範囲を持つ）。
    */
-  function transferProblem(values, verdicts) {
+  function transferProblem(values, verdicts, ledger) {
     if (verdicts.indexOf(values.R_VERDICT) < 0) {
       return 'transfer.verdict';
     }
@@ -142,7 +155,11 @@ var GrrLogic = (function () {
     if (gauge.trim() !== gauge) {
       return 'transfer.gauge_space';
     }
-    if (!isDateLike(values.CFG_STUDY_DATE)) {
+    var name = values.CFG_GAUGE_NAME;
+    if (name === null || name === undefined || String(name).trim() === '') {
+      return 'transfer.gauge_name';
+    }
+    if (!isStudyDate(values.CFG_STUDY_DATE, ledger.studyDateSerials, ledger.studyDateYears)) {
       return 'transfer.study_date';
     }
     if (!ledgerIdFromUrl(values.CFG_LEDGER_URL)) {
@@ -173,8 +190,40 @@ var GrrLogic = (function () {
       if (key === 'basis') {
         return lists.bases.indexOf(value) >= 0 ? value : '';
       }
-      return value === null || value === undefined ? '' : String(value);
+      var text = value === null || value === undefined ? '' : String(value);
+      // 「=」で始まる文字は、本物の setValues が式に読む（@ の列でも。gantt LEARNINGS L277）。
+      // 先頭に ' を置いて文字として書く（' は表示されない）
+      return text.charAt(0) === '=' ? "'" + text : text;
     });
+  }
+
+  /**
+   * 足す行: study_id の列（firstRow 行目から）の最後の空でない行の次。ほかの列だけに値がある行
+   * （後直しの確かめの値など）には引きずられない。
+   */
+  function nextRow(columnValues, firstRow) {
+    for (var index = columnValues.length - 1; index >= 0; index -= 1) {
+      if (String(columnValues[index][0]) !== '') {
+        return firstRow + index + 1;
+      }
+    }
+    return firstRow;
+  }
+
+  /**
+   * 台帳の行（getValues の 1 行）が、今の調査と同じ計測器・同じ調査日か。同じ調査ファイルを
+   * 別の計測器や翌年の調査に使い回したときに、前の調査の行を書き直さないため。
+   */
+  function sameStudy(existing, values, ledger) {
+    function key(value) {
+      if (isDate(value)) {
+        return 'd' + value.getTime();
+      }
+      return isNumber(value) ? 'n' + value : 's' + String(value);
+    }
+    var gauge = existing[ledger.columns.indexOf('gauge_id')];
+    var date = existing[ledger.columns.indexOf('study_date')];
+    return String(gauge) === String(values.CFG_GAUGE_ID) && key(date) === key(values.CFG_STUDY_DATE);
   }
 
   /**
@@ -249,9 +298,10 @@ var GrrLogic = (function () {
 
   /**
    * 測る順番を Order に書く値の格子（order.seedRow〜order.lastRow × firstColumn〜lastColumn）。
-   * labels は文のセルの文（キー → 選んだ言語の文）、names は測定者の表示（A・B・C か名前）。
+   * text は文のセルの文（キー → 選んだ言語の文）、labels は文のセルの位置（[行, 列, キー]。言語の
+   * 当て直しと同じ定数）、names は測定者の表示（A・B・C か名前）。
    */
-  function orderGrid(made, seed, created, names, text, order) {
+  function orderGrid(made, seed, created, names, text, order, labels) {
     var width = order.lastColumn - order.firstColumn + 1;
     var grid = [];
     for (var row = order.seedRow; row <= order.lastRow; row += 1) {
@@ -264,13 +314,11 @@ var GrrLogic = (function () {
     function put(row, column, value) {
       grid[row - order.seedRow][column - order.firstColumn] = value;
     }
-    put(order.seedRow, 1, text['order.seed']);
+    labels.forEach(function (label) {
+      put(label[0], label[1], text[label[2]]);
+    });
     put(order.seedRow, 2, seed);
-    put(order.seedRow, 3, text['order.created']);
     put(order.seedRow, 4, created);
-    put(order.headerRow, 1, text['order.appraiser']);
-    put(order.headerRow, 2, text['order.trial']);
-    put(order.headerRow, 3, text['order.sequence']);
     made.sequences.forEach(function (sequence, index) {
       var row = order.firstSequenceRow + index;
       put(row, 1, names[sequence.appraiser - 1]);
@@ -279,9 +327,6 @@ var GrrLogic = (function () {
         put(row, 3 + position, made.blind[part - 1]);
       });
     });
-    put(order.mapHeaderRow, 1, text['order.blind']);
-    put(order.mapHeaderRow, 2, text['order.part']);
-    put(order.mapHeaderRow, 3, text['order.caution']);
     made.blind.forEach(function (number, index) {
       put(order.firstMapRow + index, 1, number);
       put(order.firstMapRow + index, 2, index + 1);
@@ -322,6 +367,9 @@ var GrrLogic = (function () {
     isDate: isDate,
     isNumber: isNumber,
     isDateLike: isDateLike,
+    isStudyDate: isStudyDate,
+    nextRow: nextRow,
+    sameStudy: sameStudy,
     languageOf: languageOf,
     languageIndex: languageIndex,
     restoredLanguage: restoredLanguage,
