@@ -340,3 +340,11 @@ def test_style_hex_reads_sent_and_google_colours_as_the_same_step():
     google = {"rgbColor": {"red": 0.87058824, "green": 0.96862745, "blue": 0.9098039}}
     assert fixups.style_hex(google) == "DEF7E8"  # 232/255 を float32 で持つ
     assert fixups.style_hex(None) is None
+
+
+def test_validation_corners_carry_the_formula_seen_from_that_cell():
+    """Google は範囲の右下を読むと、その番地から見た式を返す（P2b の読み戻しで見た）。"""
+    want = fixups.expected_summary(build_study(), kind="study", language="ja")
+    inputs = want["sheets"]["Input"]["validations"]
+    assert inputs["K6"][2] == ["=AND(ISNUMBER(K6),K6>=-1E+307,K6<=1E+307)"]
+    assert inputs["B4"][2] == ["=AND(ISNUMBER(B4),B4>=-1E+307,B4<=1E+307)"]

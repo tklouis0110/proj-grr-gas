@@ -1,0 +1,389 @@
+{
+ "charts": [],
+ "layout": {
+  "ANOVA": {
+   "hiddenColumns": [],
+   "rowHeights": {
+    "1": 19,
+    "2": 19,
+    "3": 44
+   }
+  },
+  "AR": {
+   "hiddenColumns": [],
+   "rowHeights": {
+    "1": 19,
+    "2": 19,
+    "3": 22
+   }
+  },
+  "Coef": {
+   "hiddenColumns": [],
+   "rowHeights": {
+    "1": 19,
+    "10": 19,
+    "11": 19,
+    "12": 19,
+    "13": 19,
+    "14": 66,
+    "15": 66,
+    "2": 19,
+    "3": 19,
+    "4": 19,
+    "5": 19,
+    "6": 19,
+    "7": 19,
+    "8": 19,
+    "9": 19
+   }
+  },
+  "Config": {
+   "hiddenColumns": [],
+   "rowHeights": {
+    "1": 19,
+    "2": 19,
+    "3": 22
+   }
+  },
+  "Guide": {
+   "hiddenColumns": [],
+   "rowHeights": {
+    "1": 19,
+    "10": 19,
+    "11": 44,
+    "12": 19,
+    "13": 19,
+    "14": 66,
+    "15": 19,
+    "16": 19,
+    "17": 88,
+    "18": 19,
+    "19": 19,
+    "2": 19,
+    "20": 110,
+    "21": 19,
+    "22": 19,
+    "23": 66,
+    "24": 19,
+    "25": 19,
+    "26": 66,
+    "3": 19,
+    "4": 19,
+    "5": 88,
+    "6": 19,
+    "7": 19,
+    "8": 66,
+    "9": 19
+   }
+  },
+  "Input": {
+   "hiddenColumns": [],
+   "rowHeights": {
+    "1": 19,
+    "2": 19,
+    "3": 22
+   }
+  },
+  "Order": {
+   "hiddenColumns": [],
+   "rowHeights": {
+    "1": 19,
+    "2": 19,
+    "3": 19,
+    "4": 66
+   }
+  },
+  "Report": {
+   "hiddenColumns": [
+    "Y",
+    "Z"
+   ],
+   "rowHeights": {
+    "1": 19,
+    "10": 22,
+    "11": 19,
+    "12": 19,
+    "13": 19,
+    "14": 88,
+    "15": 19,
+    "16": 19,
+    "17": 19,
+    "18": 19,
+    "19": 19,
+    "2": 19,
+    "20": 19,
+    "21": 19,
+    "22": 19,
+    "23": 19,
+    "24": 19,
+    "25": 19,
+    "26": 19,
+    "27": 22,
+    "28": 22,
+    "29": 22,
+    "3": 19,
+    "4": 19,
+    "5": 19,
+    "6": 19,
+    "7": 19,
+    "8": 19,
+    "9": 19
+   }
+  }
+ },
+ "locale": "ja_JP",
+ "numberFormats": {
+  "Config!B18": "yyyy-mm-dd",
+  "Report!B11": "0.0",
+  "Report!H5": "yyyy-mm-dd",
+  "Report!H6": null,
+  "Report!I6": null,
+  "Report!K6": null,
+  "Report!K7": "yyyy-mm-dd"
+ },
+ "sampleCells": 0,
+ "sheets": {
+  "ANOVA": {
+   "charts": 0,
+   "conditionalRules": [],
+   "hidden": false,
+   "rows": 1000,
+   "validations": {}
+  },
+  "AR": {
+   "charts": 0,
+   "conditionalRules": [],
+   "hidden": false,
+   "rows": 1000,
+   "validations": {}
+  },
+  "Coef": {
+   "charts": 0,
+   "conditionalRules": [],
+   "hidden": false,
+   "rows": 1000,
+   "validations": {}
+  },
+  "Config": {
+   "charts": 0,
+   "conditionalRules": [],
+   "hidden": false,
+   "rows": 1000,
+   "validations": {
+    "B10": [
+     true,
+     "NUMBER_BETWEEN",
+     [
+      "-1E+307",
+      "1E+307"
+     ]
+    ],
+    "B11": [
+     true,
+     "NUMBER_GREATER_THAN_EQ",
+     [
+      "0"
+     ]
+    ],
+    "B12": [
+     true,
+     "NUMBER_BETWEEN",
+     [
+      "2",
+      "3"
+     ]
+    ],
+    "B13": [
+     true,
+     "NUMBER_BETWEEN",
+     [
+      "5",
+      "10"
+     ]
+    ],
+    "B14": [
+     true,
+     "NUMBER_BETWEEN",
+     [
+      "2",
+      "3"
+     ]
+    ],
+    "B18": [
+     true,
+     "DATE_BETWEEN",
+     [
+      "1/1/2000 12:00:00 午前",
+      "12/31/2100 12:00:00 午前"
+     ]
+    ],
+    "B20": [
+     true,
+     "ONE_OF_LIST",
+     [
+      "ANOVA",
+      "AR"
+     ]
+    ],
+    "B21": [
+     true,
+     "ONE_OF_LIST",
+     [
+      "TV",
+      "TOL"
+     ]
+    ],
+    "B22": [
+     true,
+     "NUMBER_BETWEEN",
+     [
+      "0",
+      "100"
+     ]
+    ],
+    "B23": [
+     true,
+     "NUMBER_BETWEEN",
+     [
+      "0",
+      "100"
+     ]
+    ],
+    "B24": [
+     true,
+     "NUMBER_BETWEEN",
+     [
+      "1",
+      "100"
+     ]
+    ],
+    "B25": [
+     true,
+     "ONE_OF_LIST",
+     [
+      "6",
+      "5.15"
+     ]
+    ],
+    "B26": [
+     true,
+     "NUMBER_BETWEEN",
+     [
+      "0",
+      "1"
+     ]
+    ],
+    "B27": [
+     true,
+     "NUMBER_BETWEEN",
+     [
+      "1",
+      "120"
+     ]
+    ],
+    "B4": [
+     true,
+     "ONE_OF_LIST",
+     [
+      "ja",
+      "en",
+      "th"
+     ]
+    ],
+    "B9": [
+     true,
+     "NUMBER_BETWEEN",
+     [
+      "-1E+307",
+      "1E+307"
+     ]
+    ]
+   }
+  },
+  "Guide": {
+   "charts": 0,
+   "conditionalRules": [],
+   "hidden": false,
+   "rows": 1000,
+   "validations": {}
+  },
+  "Input": {
+   "charts": 0,
+   "conditionalRules": [],
+   "hidden": false,
+   "rows": 1000,
+   "validations": {
+    "B14": [
+     true,
+     "NUMBER_BETWEEN",
+     [
+      "-1E+307",
+      "1E+307"
+     ]
+    ],
+    "B4": [
+     true,
+     "NUMBER_BETWEEN",
+     [
+      "-1E+307",
+      "1E+307"
+     ]
+    ],
+    "B9": [
+     true,
+     "NUMBER_BETWEEN",
+     [
+      "-1E+307",
+      "1E+307"
+     ]
+    ],
+    "K11": [
+     true,
+     "NUMBER_BETWEEN",
+     [
+      "-1E+307",
+      "1E+307"
+     ]
+    ],
+    "K16": [
+     true,
+     "NUMBER_BETWEEN",
+     [
+      "-1E+307",
+      "1E+307"
+     ]
+    ],
+    "K6": [
+     true,
+     "NUMBER_BETWEEN",
+     [
+      "-1E+307",
+      "1E+307"
+     ]
+    ]
+   }
+  },
+  "Order": {
+   "charts": 0,
+   "conditionalRules": [],
+   "hidden": false,
+   "rows": 1000,
+   "validations": {}
+  },
+  "Report": {
+   "charts": 0,
+   "conditionalRules": [],
+   "hidden": false,
+   "rows": 1000,
+   "validations": {}
+  },
+  "lang": {
+   "charts": 0,
+   "conditionalRules": [],
+   "hidden": true,
+   "rows": 1000,
+   "validations": {}
+  }
+ },
+ "timeZone": "America/Los_Angeles"
+}

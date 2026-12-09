@@ -848,9 +848,13 @@ def _corners(area: str) -> list[str]:
     return [first] if not last or last == first else [first, last]
 
 
-def validation_key(validation, target: str) -> list:
-    """入力規則を照らす形: [拒否するか, 条件の種類, 条件の値の全部（並びのまま）]。"""
-    condition = _validation_condition(validation, _first_cell(target))
+def validation_key(validation, cell: str) -> list:
+    """入力規則を照らす形: [拒否するか, 条件の種類, 条件の値の全部（並びのまま）]。
+
+    `cell` はそのセルから見た式にする（Google は相対の式を読んだセルから見た形で返す。
+    範囲の右下 K6 は `ISNUMBER(K6)`）。
+    """
+    condition = _validation_condition(validation, cell)
     return [
         bool(validation.showErrorMessage),
         condition["type"],
@@ -905,7 +909,7 @@ def expected_summary(wb: Workbook, *, kind: str, language: str) -> dict:
                 for a1, formula, fmt in conditional_rules(wb, ws)
             ],
             "validations": {
-                corner: validation_key(validation, target)
+                corner: validation_key(validation, corner)
                 for validation, target in validation_targets(ws)
                 for corner in _corners(target)
             },
