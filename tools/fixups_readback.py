@@ -8,7 +8,7 @@
     python -m tools.fixups_readback meta --file study --sheets pre.json --samples samples.json \\
         --out meta.json
     python -m tools.fixups_readback after --file study --props props.json --cells cells.json \\
-        --layout layout.json [--charts reply-2.json] --out after.json
+        --layout layout.json [--charts reply-2.json --samples samples.json] --out after.json
     python -m tools.fixups_readback check --file study
 
 生の応答（controller が Sheets の接続の応答をそのままファイルに書いたもの。`{"content": …}`
@@ -19,6 +19,7 @@
 - `after --props`: 後直しの後の `get_spreadsheet`（ロケール・タイムゾーン・シート・条件付き書式の式）。
 - `after --cells`: `readback_ranges` の `get_spreadsheet`（`includeGridData`。入力規則・表示形式・値）。
 - `after --layout`: `layout_ranges` の `get_spreadsheet`（`includeGridData`。行の高さ・隠す列）。
+- `after --samples`: 見本を消した後の、見本の範囲の `get_spreadsheet`（値だけ。調査の雛形）。
 - `after --charts`: 2 段目（図）を送った応答。見本を消した後の読み戻しには系列が出ないので、
   図の系列・色・点線はここから数える（調査の雛形だけ）。
 
@@ -71,6 +72,13 @@ CELL_FIELDS = [
     "sheets.data.rowData.values.dataValidation.strict",
     "sheets.data.rowData.values.dataValidation.condition.type",
     "sheets.data.rowData.values.dataValidation.condition.values.userEnteredValue",
+]
+# 見本の範囲は値だけを読む（入力規則の中身まで読むと応答が大きく、写し誤る）
+SAMPLE_FIELDS = [
+    "sheets.properties.title",
+    "sheets.data.startRow",
+    "sheets.data.startColumn",
+    "sheets.data.rowData.values.userEnteredValue",
 ]
 LAYOUT_FIELDS = [
     "sheets.properties.title",
@@ -231,6 +239,7 @@ def build_after(
     cells_raw: dict,
     layout_raw: dict,
     charts_raw: dict | None,
+    samples_raw: dict | None = None,
 ) -> dict:
     """後直しの後の `--check` の JSON（`src.fixups.check_readback` が読む形）。"""
     wb = workbook(kind)
@@ -284,11 +293,16 @@ def build_after(
         "charts": _chart_counts(charts_raw) if charts_raw else [],
     }
     if kind == "study":
+        if samples_raw is None:
+            raise RawError(
+                "調査の雛形は --samples（見本を消した後の見本の範囲の読み）が要る"
+            )
+        samples = cell_table(samples_raw)
         after["sampleCells"] = sum(
             1
             for name in fixups.sample_ranges()
             for cell in _cells_in(name.partition("!")[2])
-            if _value(table.get(name.partition("!")[0], {}).get(cell, {})) is not None
+            if _value(samples.get(name.partition("!")[0], {}).get(cell, {})) is not None
         )
     else:
         after["textProbe"] = {
@@ -348,6 +362,7 @@ def _parser() -> argparse.ArgumentParser:
     after.add_argument("--cells", type=Path, required=True)
     after.add_argument("--layout", type=Path, required=True)
     after.add_argument("--charts", type=Path)
+    after.add_argument("--samples", type=Path)
     after.add_argument("--out", type=Path, required=True)
     checker = sub.add_parser("check")
     checker.add_argument("--file", choices=tuple(fixups.BUILDERS), required=True)
@@ -366,7 +381,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                         "pre": {"fields": PRE_FIELDS},
                         "samples": {
                             "ranges": fixups.sample_ranges(),
-                            "fields": CELL_FIELDS,
+                            "fields": SAMPLE_FIELDS,
                         }
                         if args.file == "study"
                         else None,
@@ -390,8 +405,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             result = build_meta(args.file, load(args.sheets), samples)
         elif args.command == "after":
             charts = load(args.charts) if args.charts else None
+            samples = load(args.samples) if args.samples else None
             result = build_after(
-                args.file, load(args.props), load(args.cells), load(args.layout), charts
+                args.file,
+                load(args.props),
+                load(args.cells),
+                load(args.layout),
+                charts,
+                samples,
             )
         else:
             problems = check(args.file)

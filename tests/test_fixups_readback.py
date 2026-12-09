@@ -197,8 +197,9 @@ def _raw_from_definition(kind):
                 "data": [{"rowMetadata": rows, "columnMetadata": cols}],
             }
         )
-    charts = None
+    charts = samples = None
     if kind == "study":
+        samples = {"sheets": [{"properties": {"title": "Input"}}]}
         replies = []
         for row, col, n, _, dotted in want["charts"]:
             series = [
@@ -212,19 +213,19 @@ def _raw_from_definition(kind):
             }
             replies.append({"addChart": {"chart": chart}})
         charts = {"replies": [{}, *replies]}
-    return want, props, cells_raw, layout, charts
+    return want, props, cells_raw, layout, charts, samples
 
 
 @pytest.mark.parametrize("kind", ["study", "ledger"])
 def test_after_from_raw_matches_the_definition_when_google_did_everything(kind):
     """定義どおりの生の応答から組んだ JSON が照合を通る（読み方と照らし方の往復）。"""
-    want, props, cells, layout, charts = _raw_from_definition(kind)
-    after = fr.build_after(kind, props, cells, layout, charts)
+    want, props, cells, layout, charts, samples = _raw_from_definition(kind)
+    after = fr.build_after(kind, props, cells, layout, charts, samples)
     assert fixups.check_readback(want, after) == []
 
 
 def test_round_trip_catches_each_drift_in_the_raw_study():
-    want, props, cells, layout, charts = _raw_from_definition("study")
+    want, props, cells, layout, charts, samples = _raw_from_definition("study")
     report = next(s for s in props["sheets"] if s["properties"]["title"] == "Report")
     report["charts"] *= 2  # 2 段目を 2 回送った（図が 8 つ）
     rules = report["conditionalFormats"]
@@ -244,12 +245,10 @@ def test_round_trip_catches_each_drift_in_the_raw_study():
     )
     shown = next(s for s in layout["sheets"] if s["properties"]["title"] == "Report")
     shown["data"][0]["columnMetadata"] = []  # 隠す列が見えた
-    inputs = next(s for s in cells["sheets"] if s["properties"]["title"] == "Input")
-    inputs["data"][0]["rowData"][3]["values"][1]["userEnteredValue"] = {
-        "numberValue": 1
-    }
+    one = {(3, 1): {"userEnteredValue": {"numberValue": 1}}}  # Input!B4 に見本が残った
+    samples["sheets"] = [_grid("Input", one)]
     problems = fixups.check_readback(
-        want, fr.build_after("study", props, cells, layout, charts)
+        want, fr.build_after("study", props, cells, layout, charts, samples)
     )
     heads = [
         "見本のデータが残っている",
@@ -295,3 +294,11 @@ def test_cli_ranges_lists_what_to_read(capsys):
     assert out["samples"] is None
     assert "Ledger!C1001" in out["cells"]["ranges"]
     assert out["layout"]["ranges"] == fixups.layout_ranges(fr.workbook("ledger"))
+
+
+def test_study_after_needs_the_sample_read_and_the_cells_read_skips_the_input_body():
+    _, props, cells, layout, charts, _ = _raw_from_definition("study")
+    with pytest.raises(fr.RawError, match="--samples"):
+        fr.build_after("study", props, cells, layout, charts, None)
+    read = fixups.readback_ranges(fr.workbook("study"), kind="study")
+    assert not any(":" in name for name in read)  # 範囲は読まない（角のセルだけ）

@@ -945,7 +945,8 @@ def expected_summary(wb: Workbook, *, kind: str, language: str) -> dict:
 def readback_ranges(wb: Workbook, *, kind: str) -> list[str]:
     """後直しの後に `get_spreadsheet`（`includeGridData`）で読む範囲（`シート!A1`）。
 
-    入力規則の左上のセル・表示形式を照らすセル・見本の範囲（調査）・行 1001 の値（台帳）。
+    入力規則の範囲の左上と右下・表示形式を照らすセル・行 1001 の値（台帳）。見本の範囲は
+    値だけを別に読む（入力規則まで読むと 90 セル分の応答になる）。
     同じ入力には同じ出力（シートの順・番地の順）。
     """
     names = [
@@ -955,9 +956,7 @@ def readback_ranges(wb: Workbook, *, kind: str) -> list[str]:
         for corner in _corners(target)
     ]
     names += list(expected_summary(wb, kind=kind, language="ja")["numberFormats"])
-    if kind == "study":
-        names += sample_ranges()
-    else:
+    if kind == "ledger":
         names += [f"{spec.SHEET_LEDGER}!{cell}" for cell in TEXT_PROBE_READ]
     order = {title: index for index, title in enumerate(wb.sheetnames)}
     return sorted(set(names), key=lambda n: (order[n.partition("!")[0]], n))
