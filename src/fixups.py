@@ -446,7 +446,14 @@ def conditional_rules(wb: Workbook, ws: Worksheet) -> list[tuple[str, str, dict]
                 if dxf.font.b:
                     cell_format["textFormat"]["bold"] = True
             formula = conditional_formula(wb, ws.title, rule.formula[0])
-            found.append((rule.priority, str(conditional.sqref), formula, cell_format))
+            found.append(
+                (
+                    rule.priority,
+                    ",".join(str(r) for r in conditional.sqref.ranges),
+                    formula,
+                    cell_format,
+                )
+            )
     return [(a1, formula, fmt) for _, a1, formula, fmt in sorted(found)]
 
 
@@ -1114,6 +1121,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         meta = json.loads(args.meta.read_text(encoding="utf-8"))
         stages = build_stages(wb, meta, kind=args.file, language=args.lang)
         args.out.mkdir(parents=True, exist_ok=True)
+        for old in args.out.glob("fixups-*.json"):
+            old.unlink()  # 別のファイル向けの古い段を残さない（台帳の 1 段と調査の 3 段）
         sizes = []
         for number, requests in enumerate(stages, start=1):
             text = json.dumps(requests, ensure_ascii=False, separators=(",", ":"))

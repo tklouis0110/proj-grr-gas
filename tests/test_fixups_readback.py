@@ -38,7 +38,13 @@ def _reads(names, values=None):
     for name in names:
         title, _, area = name.partition("!")
         min_col, min_row, _, _ = range_boundaries(area)
-        block = {"startRow": min_row - 1, "startColumn": min_col - 1}
+        _, _, max_col, max_row = range_boundaries(area)
+        block = {
+            "startRow": min_row - 1,
+            "startColumn": min_col - 1,
+            "rowMetadata": [{"pixelSize": 19}] * (max_row - min_row + 1),
+            "columnMetadata": [{"pixelSize": 80}] * (max_col - min_col + 1),
+        }
         if name in values:
             block["rowData"] = [{"values": [values[name]]}]
         sheets.setdefault(title, []).append(block)
@@ -373,3 +379,10 @@ def test_partial_read_keeps_unread_cells_as_drift():
     assert any(
         p.startswith("表示形式 Latest!A4") for p in fixups.check_readback(want, after)
     )
+
+
+def test_after_refuses_a_sample_read_of_only_the_corner_cells():
+    _, props, cells, layout, charts, _ = _raw_from_definition("study")
+    corners = _reads([n.split(":")[0] for n in fixups.sample_ranges()])
+    with pytest.raises(fr.RawError, match="全部は読んでいない"):
+        fr.build_after("study", props, cells, layout, charts, corners)

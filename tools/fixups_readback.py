@@ -80,6 +80,9 @@ SAMPLE_FIELDS = [
     "sheets.data.startRow",
     "sheets.data.startColumn",
     "sheets.data.rowData.values.userEnteredValue",
+    # 空のセルの rowData は省かれるので、範囲の広さは行と列の metadata の数で確かめる
+    "sheets.data.rowMetadata.pixelSize",
+    "sheets.data.columnMetadata.pixelSize",
 ]
 LAYOUT_FIELDS = [
     "sheets.properties.title",
@@ -175,6 +178,30 @@ def _require_read(raw: dict, names: list[str], what: str) -> None:
     ]
     if missing:
         raise RawError(f"{what}を読んでいない（応答に左上のブロックが無い）: {missing}")
+
+
+def _require_whole(raw: dict, names: list[str]) -> None:
+    """範囲ごとに、左上のブロックの行と列の metadata の数が範囲の大きさと同じこと。"""
+    sizes = {}
+    for sheet in raw.get("sheets", []):
+        title = sheet.get("properties", {}).get("title")
+        for block in sheet.get("data", []):
+            top, left = block.get("startRow", 0), block.get("startColumn", 0)
+            key = f"{title}!{get_column_letter(left + 1)}{top + 1}"
+            sizes[key] = (
+                len(block.get("rowMetadata", [])),
+                len(block.get("columnMetadata", [])),
+            )
+    short = []
+    for name in names:
+        title, _, area = name.partition("!")
+        min_col, min_row, max_col, max_row = range_boundaries(area)
+        want = (max_row - min_row + 1, max_col - min_col + 1)
+        got = sizes.get(f"{title}!{get_column_letter(min_col)}{min_row}")
+        if got != want:
+            short.append(f"{name}（行と列 {got}）")
+    if short:
+        raise RawError(f"見本の範囲を全部は読んでいない: {short}")
 
 
 def _value(cell: dict):
@@ -345,6 +372,8 @@ def build_after(
             )
         samples = cell_table(samples_raw)
         _require_read(samples_raw, fixups.sample_ranges(), "見本の範囲")
+        if not partial:
+            _require_whole(samples_raw, fixups.sample_ranges())
         after["sampleCells"] = sum(
             1
             for name in fixups.sample_ranges()

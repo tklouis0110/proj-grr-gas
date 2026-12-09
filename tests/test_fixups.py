@@ -409,3 +409,27 @@ def test_unknown_validations_stop_instead_of_passing_silently():
     )
     with pytest.raises(fixups.FixupError, match="未知の入力規則の比べ方"):
         fixups._validation_condition(odd, "B4")
+
+
+def test_a_name_that_is_not_replaced_stops_the_conditional_rule():
+    from openpyxl.workbook.defined_name import DefinedName
+
+    wb = build_study()
+    wb.defined_names.add(DefinedName("lowName", attr_text="Config!$B$12"))
+    with pytest.raises(fixups.FixupError, match="名前が残った"):
+        fixups.conditional_formula(wb, "Input", "lowName>1")
+
+
+def test_cli_clears_old_stage_files(tmp_path):
+    import json
+
+    out = tmp_path / "fx"
+    out.mkdir()
+    (out / "fixups-3.json").write_text("[]", encoding="utf-8")
+    wb = build_ledger()
+    meta = tmp_path / "meta.json"
+    meta.write_text(json.dumps(_meta(wb)), encoding="utf-8")
+    assert (
+        fixups.main(["--file", "ledger", "--meta", str(meta), "--out", str(out)]) == 0
+    )
+    assert sorted(p.name for p in out.iterdir()) == ["fixups-1.json"]
