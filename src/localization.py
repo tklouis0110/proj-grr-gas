@@ -50,7 +50,10 @@ def fit_row(ws: Worksheet, row: int, key: str, first: str, last: str) -> None:
     )
 
 
-_LANG_CELL = re.compile(r"^=INDEX\(lang!\$B\$(\d+):\$D\$\1,1,LANG_INDEX\)$")
+_LANG_CELL = re.compile(
+    rf"^=INDEX\({re.escape(spec.SHEET_LANGUAGE)}!\$B\$(\d+):\$D\$\1,1,"
+    rf"{re.escape(spec.LANG_INDEX_NAME)}\)$"
+)
 
 
 def header_lines(ws: Worksheet, row: int) -> int:

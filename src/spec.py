@@ -336,6 +336,11 @@ REPORT_COMPONENT_COLUMNS = {
     "pct": "E",
     "tol_pct": "F",
 }
+# 成分の表の下の行（ndc・%GRR 公差・交互作用の F・p・プール）
+REPORT_EXTRA_ROWS = {
+    key: REPORT_COMPONENT_FIRST_ROW + len(REPORT_COMPONENTS) + offset
+    for offset, key in enumerate(("ndc", "grr_tol", "f", "p", "pooled"))
+}
 REPORT_NOTE_ROWS = (27, 28, 29)
 # 図の左上（題はその 1 つ上のセルの式。xbar ADR-025）。図の大きさは P2 が決める。
 REPORT_CHART_ANCHORS = {
@@ -463,6 +468,7 @@ LATEST_COLUMNS = (
 )
 LATEST_FIRST_ROW = 4
 LATEST_FLAG_COLUMN = "L"
+LATEST_OVERFLOW_NAME = "LATEST_OVERFLOW"
 LATEST_OVERFLOW_CELL = (
     "J2"  # R-23: 台帳の 1,000 行を超えた行の数（P1b が警告の文に使う）
 )
@@ -474,6 +480,6 @@ LATEST_LAST_ROW = LATEST_FIRST_ROW + LEDGER_MAX_ROWS - 1  # 書式を当てる�
 def ledger_names() -> dict[str, str]:
     return {
         LEDGER_LANGUAGE_NAME: absolute(SHEET_CONFIG, LEDGER_LANGUAGE_CELL),
-        "LATEST_OVERFLOW": absolute(SHEET_LATEST, LATEST_OVERFLOW_CELL),
+        LATEST_OVERFLOW_NAME: absolute(SHEET_LATEST, LATEST_OVERFLOW_CELL),
         LANG_INDEX_NAME: absolute(SHEET_LANGUAGE, LANG_INDEX_CELL),
     }

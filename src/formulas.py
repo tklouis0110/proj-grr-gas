@@ -385,15 +385,16 @@ def ledger_formulas() -> dict[str, dict[str, str]]:
     for row in range(spec.LEDGER_FIRST_ROW, spec.LEDGER_LAST_ROW + 1):
         latest[f"{spec.LATEST_FLAG_COLUMN}{row}"] = _latest_flag(row)
     gid = spec.ledger_column("gauge_id")
-    count = f"Ledger!${gid}${spec.LEDGER_FIRST_ROW}:${gid}${spec.LATEST_COUNT_LAST_ROW}"
-    latest[spec.LATEST_OVERFLOW_CELL] = (
-        f"=MAX(0,COUNTA({count})-{spec.LEDGER_MAX_ROWS})"
+    count = (
+        f"Ledger!${gid}${spec.LEDGER_LAST_ROW + 1}:${gid}${spec.LATEST_COUNT_LAST_ROW}"
     )
+    # 見る窓（行 2〜1001）の下だけを数える。窓の中の空の行（手で消した値）に引きずられない
+    latest[spec.LATEST_OVERFLOW_CELL] = f"=COUNTA({count})"
     return {spec.SHEET_LATEST: latest}
 
 
 # --- 見える式（P1b）: ラベル・図の線・報告の見える所・言語の番号。計算の名前は増やさない ---
-# 文はどれも `lang` を引く式（i18n.expression）。ここの式は値の照合（test_view_values）と
+# 文はどれも `lang` を引く式（i18n.expression）。ここの式は値の照合（test_view_formulas）と
 # 数式の golden が守る。文を返す式（SUBSTITUTE・INDEX(lang…)）の値は P2 が Google の上で読む。
 
 
@@ -485,15 +486,15 @@ def _report_components() -> dict[str, str]:
             f'IF(OR(R_ZERO,CALC_TOLERANCE=""),"",'
             f"{_chosen(tol(ar) if ar else None, tol(anova))})"
         )
-    last = spec.REPORT_COMPONENT_FIRST_ROW + len(spec.REPORT_COMPONENTS)
-    cells[f"B{last}"] = "=AR_NDC"  # 行 20: ndc
-    cells[f"C{last}"] = "=AN_NDC"
-    cells[f"{col['pct']}{last}"] = "=R_NDC"
-    cells[f"B{last + 1}"] = "=AR_GRR_TOL_PCT"  # 行 21: %GRR（公差）
-    cells[f"C{last + 1}"] = "=AN_GRR_TOL_PCT"
-    cells[f"C{last + 2}"] = "=AN_F"  # 行 22〜24: 交互作用の F・p・プール
-    cells[f"C{last + 3}"] = "=AN_P"
-    cells[f"C{last + 4}"] = _fill(
+    row = spec.REPORT_EXTRA_ROWS
+    cells[f"B{row['ndc']}"] = "=AR_NDC"
+    cells[f"C{row['ndc']}"] = "=AN_NDC"
+    cells[f"{col['pct']}{row['ndc']}"] = "=R_NDC"
+    cells[f"B{row['grr_tol']}"] = "=AR_GRR_TOL_PCT"
+    cells[f"C{row['grr_tol']}"] = "=AN_GRR_TOL_PCT"
+    cells[f"C{row['f']}"] = "=AN_F"
+    cells[f"C{row['p']}"] = "=AN_P"
+    cells[f"C{row['pooled']}"] = _fill(
         '=IF(AN_POOLED="","",IF(AN_POOLED,<yes>,<no>))',
         yes=_say("report.yes"),
         no=_say("report.no"),
@@ -580,7 +581,8 @@ def study_view_formulas() -> dict[str, dict[str, str]]:
 def ledger_view_formulas() -> dict[str, dict[str, str]]:
     """台帳の見える式（Latest の R-23 の警告と、言語の番号）。"""
     warning = _fill(
-        '=IF(LATEST_OVERFLOW>0,SUBSTITUTE(<text>,"{k}",LATEST_OVERFLOW),"")',
+        '=IF(<n>>0,SUBSTITUTE(<text>,"{k}",<n>),"")',
+        n=spec.LATEST_OVERFLOW_NAME,
         text=_say("latest.overflow"),
     )
     return {
@@ -599,7 +601,9 @@ def input_rules() -> list[tuple[str, str, str]]:
     """
     first, last = spec.PART_COLUMNS[0], spec.PART_COLUMNS[-1]
     total = spec.INPUT_TOTAL_COLUMN
-    part_of = f"COLUMN()-{spec.PART_COLUMNS.index(first) + 1}"  # B → 1
+    part_of = (
+        f"COLUMN()-{ord(first) - ord('A')}"  # B（2 列目）→ 部品 1。部品の列は 1 文字
+    )
     rules: list[tuple[str, str, str]] = []
     for i in range(spec.MAX_APPRAISERS):
         row = spec.input_range_row(i)

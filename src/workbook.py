@@ -167,6 +167,17 @@ def _sheet_input(wb: Workbook, language: str) -> None:
         for row in ws[rng]:
             for cell in row:
                 layout.style_input(cell, NF_GENERAL, table=True)
+        # 数だけを通す（文字は黙って「不足」に数えられる。field-ops の所見）
+        numbers = DataValidation(
+            type="decimal",
+            operator="between",
+            formula1="-1E+307",
+            formula2="1E+307",
+            allow_blank=True,
+        )
+        numbers.error = i18n.text("valid.number_any", language)
+        numbers.errorTitle = i18n.text("valid.title", language)
+        layout.add_validation(ws, numbers, rng)
     computed = formulas.study_formulas()[spec.SHEET_INPUT]
     layout.write_formulas(ws, computed)
     for coordinate in computed:
@@ -393,11 +404,16 @@ _REPORT_LABELS = {
     "D11": "@report.ndc",
     "G11": "@report.limits",
     "J11": "@report.ndc_min",
-    "A20": "ndc",
-    "A21": "@report.grr_tol",
-    "A22": "@report.f",
-    "A23": "@report.p",
-    "A24": "@report.pooled",
+    **{
+        f"A{spec.REPORT_EXTRA_ROWS[key]}": label
+        for key, label in (
+            ("ndc", "ndc"),
+            ("grr_tol", "@report.grr_tol"),
+            ("f", "@report.f"),
+            ("p", "@report.p"),
+            ("pooled", "@report.pooled"),
+        )
+    },
 }
 _REPORT_BANDS = {
     4: "report.study",
@@ -406,22 +422,41 @@ _REPORT_BANDS = {
     26: "report.notes",
     31: "report.charts",
 }
-_REPORT_FORMATS = {
-    "H5": NF_DATE,
-    "K7": NF_DATE,
-    "B11": NF_PCT,
-    "E11": NF_INT,
-    "K11": NF_INT,
-    "B20": NF_INT,
-    "C20": NF_INT,
-    "E20": NF_INT,
-    "B21": NF_PCT,
-    "C21": NF_PCT,
-    "C22": "0.000",
-    "C23": NF_P,
-}
-_REPORT_TEXT = {"B5", "C5", "K5", "B6", "E6", "B7", "E7", "H7", "H11", "C24"}
-_REPORT_MERGES = ("C5:F5", "B10:C10", "D10:L10")
+
+
+def _report_formats() -> dict[str, str]:
+    """Report の数のセルの表示形式。表に無い数のセル（規格・公差など）は General（丸めない）。"""
+    row = spec.REPORT_EXTRA_ROWS
+    out = {"H5": NF_DATE, "K7": NF_DATE, "B11": NF_PCT, "E11": NF_INT, "K11": NF_INT}
+    for offset in range(len(spec.REPORT_COMPONENTS)):
+        for col in spec.REPORT_COMPONENT_COLUMNS.values():
+            out[f"{col}{spec.REPORT_COMPONENT_FIRST_ROW + offset}"] = NF_PCT
+    pct_col = spec.REPORT_COMPONENT_COLUMNS["pct"]
+    for col in ("B", "C", pct_col):
+        out[f"{col}{row['ndc']}"] = NF_INT
+    for col in ("B", "C"):
+        out[f"{col}{row['grr_tol']}"] = NF_PCT
+    out[f"C{row['f']}"] = "0.000"
+    out[f"C{row['p']}"] = NF_P
+    return out
+
+
+_REPORT_TEXT = {"B5", "C5", "K5", "B6", "E6", "B7", "E7", "H7", "H11"}
+
+
+def _verdict_range() -> str:
+    """判定のセルと右隣の 1 列（結合して色を付ける）。"""
+    cell = spec.REPORT_VERDICT_CELL
+    return f"{cell}:{chr(ord(cell[0]) + 1)}{cell[1:]}"
+
+
+def _report_merges() -> tuple[str, ...]:
+    reason = spec.REPORT_REASON_CELL
+    return (
+        "C5:F5",
+        _verdict_range(),
+        f"{reason}:{spec.REPORT_LAST_COLUMN}{reason[1:]}",
+    )
 
 
 def _sheet_report(wb: Workbook) -> None:
@@ -433,7 +468,7 @@ def _sheet_report(wb: Workbook) -> None:
         layout.band(ws, row, key, last)
     for coordinate, value in _REPORT_LABELS.items():
         layout.label(ws, coordinate, value, bold=True)
-    for merged in _REPORT_MERGES:
+    for merged in _report_merges():
         ws.merge_cells(merged)
     view = formulas.study_view_formulas()[spec.SHEET_REPORT]
     layout.write_formulas(ws, view)
@@ -441,13 +476,13 @@ def _sheet_report(wb: Workbook) -> None:
         *_REPORT_TEXT,
         spec.REPORT_VERDICT_CELL,
         spec.REPORT_REASON_CELL,
+        f"C{spec.REPORT_EXTRA_ROWS['pooled']}",
         *(formulas.chart_title_cell(a) for a in spec.REPORT_CHART_ANCHORS.values()),
     }
+    formats = _report_formats()
     for coordinate in view:
         number = coordinate not in text_cells and not coordinate.startswith("A")
-        fmt = _REPORT_FORMATS.get(coordinate)
-        if fmt is None:
-            fmt = NF_PCT if number else NF_GENERAL
+        fmt = formats.get(coordinate, NF_GENERAL)
         layout.style_formula(ws[coordinate], fmt, number=number)
     # 成分の表の見出し（行 14）と成分の名前（言語に依らない記号）
     header_row = spec.REPORT_COMPONENT_FIRST_ROW - 1
@@ -463,10 +498,13 @@ def _sheet_report(wb: Workbook) -> None:
     verdict.alignment = Alignment(horizontal="center", vertical="center")
     for level, formatting in styles.verdict_fills().items():
         ws.conditional_formatting.add(
-            "B10:C10", FormulaRule(formula=[f'R_VERDICT="{level}"'], **formatting)
+            _verdict_range(),
+            FormulaRule(formula=[f'R_VERDICT="{level}"'], **formatting),
         )
     ws[spec.REPORT_REASON_CELL].alignment = Alignment(wrap_text=True, vertical="center")
-    fit_row(ws, 10, "reason.CONFIG", "D", last)
+    reason_row = int(spec.REPORT_REASON_CELL[1:])
+    for key in (*spec.REASONS, "NDC"):
+        fit_row(ws, reason_row, f"reason.{key}", spec.REPORT_REASON_CELL[0], last)
     for row, key in zip(
         spec.REPORT_NOTE_ROWS,
         ("note.r_out", "note.spec", "note.resolution"),
@@ -544,7 +582,7 @@ def _sheet_guide(wb: Workbook) -> None:
 
 def build_study(language: str = "ja") -> Workbook:
     """調査の雛形を組む。`language` は言語のセルの初めの値と、メモ・入力規則の文の言語。"""
-    i18n.LANGUAGES.index(language)
+    i18n.check_language(language)
     wb = layout.new_workbook()
     _sheet_config(wb, language)
     _sheet_input(wb, language)

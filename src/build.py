@@ -6,6 +6,7 @@ xbar-r-gas 3c686de の build を写して直した（版の代わりにファイ
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -20,8 +21,7 @@ BUILDERS = {"study": build_study, "ledger": build_ledger}
 
 def output_name(kind: str, language: str = "ja") -> str:
     """出力のファイル名。日本語だけ接尾辞を付けない。"""
-    if language not in i18n.LANGUAGES:
-        raise ValueError(f"Unsupported language: {language}")
+    i18n.check_language(language)
     stem = OUTPUT_STEMS[kind]
     return f"{stem}.xlsx" if language == "ja" else f"{stem}_{language}.xlsx"
 
@@ -73,7 +73,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             return 1
         workbook = BUILDERS[args.file](args.lang)
         args.out.mkdir(parents=True, exist_ok=True)
-        workbook.save(output_path)
+        # 一時ファイルに書いてから置き換える（途中で失敗しても壊れた .xlsx を残さない）
+        partial = output_path.with_name(output_path.name + ".part")
+        try:
+            workbook.save(partial)
+            os.replace(partial, output_path)
+        finally:
+            partial.unlink(missing_ok=True)
     except Exception as exc:  # noqa: BLE001 - CLI の境ではトレースバックを見せない
         print(f"作れませんでした: {exc}", file=sys.stderr)
         return 1

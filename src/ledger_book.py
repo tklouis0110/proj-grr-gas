@@ -8,11 +8,12 @@ from __future__ import annotations
 
 from openpyxl import Workbook
 from openpyxl.formatting.rule import FormulaRule
+from openpyxl.styles import Alignment
 from openpyxl.worksheet.datavalidation import DataValidation
 
 from . import formulas, i18n, layout, spec, styles
 from .layout import NF_DATE, NF_DATETIME, NF_GENERAL, NF_INT, NF_PCT, NF_TEXT
-from .localization import add_language_sheet, fit_header
+from .localization import add_language_sheet, fit_header, fit_row
 
 LEDGER_FORMATS = {
     "transferred_at": NF_DATETIME,
@@ -56,7 +57,7 @@ def _column_cells(ws, col: str, first: int, last: int, number_format: str) -> No
         cell.font = cell_font
 
 
-def _sheet_ledger(wb: Workbook) -> None:
+def _sheet_ledger(wb: Workbook, language: str) -> None:
     ws = wb.create_sheet(spec.SHEET_LEDGER)
     ws.sheet_view.showGridLines = True
     for key in spec.LEDGER_COLUMNS:
@@ -67,6 +68,8 @@ def _sheet_ledger(wb: Workbook) -> None:
             ws, col, spec.LEDGER_FIRST_ROW, spec.LEDGER_LAST_ROW, LEDGER_FORMATS[key]
         )
     fit_header(ws, spec.LEDGER_HEADER_ROW)
+    # 行を消すのは Ledger を開いた人なので、ここにも「行を消さない」を出す（field-ops の所見）
+    layout.note(ws[f"A{spec.LEDGER_HEADER_ROW}"], i18n.text("latest.note", language))
     ws.sheet_properties.tabColor = styles.rgb("head")
     layout.finalize_sheet(ws, f"A{spec.LEDGER_FIRST_ROW}")
 
@@ -89,6 +92,11 @@ def _sheet_latest(wb: Workbook) -> None:
     layout.write_formulas(ws, warning)
     for coordinate in warning:
         ws[coordinate].font = styles.font("red", bold=True)
+        # J2 の数の手前（E〜I）で結合して折り返す。旗の列 L にはかからない（red-team の所見）
+        row = int(coordinate[1:])
+        ws.merge_cells(f"{coordinate}:I{row}")
+        ws[coordinate].alignment = Alignment(wrap_text=True, vertical="top")
+        fit_row(ws, row, "latest.overflow", coordinate[0], "I")
     ws[spec.LATEST_OVERFLOW_CELL].number_format = NF_INT
     ws[spec.LATEST_OVERFLOW_CELL].font = styles.font("red", bold=True, number=True)
     ws.column_dimensions[spec.LATEST_FLAG_COLUMN].hidden = True
@@ -133,9 +141,9 @@ def _sheet_config(wb: Workbook, language: str) -> None:
 
 def build_ledger(language: str = "ja") -> Workbook:
     """台帳を組む。`language` は言語のセルの初めの値と、メモ・入力規則の文の言語。"""
-    i18n.LANGUAGES.index(language)
+    i18n.check_language(language)
     wb = layout.new_workbook()
-    _sheet_ledger(wb)
+    _sheet_ledger(wb, language)
     _sheet_latest(wb)
     _sheet_config(wb, language)
     add_language_sheet(wb, spec.LEDGER_LANGUAGE_NAME)

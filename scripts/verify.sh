@@ -27,7 +27,7 @@ set -u
 #   "npx tsc --noEmit"
 CHECKS=(
   "cd \"$(git rev-parse --show-toplevel)\" && test -x .venv/bin/python || { echo '.venv が無い。uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt'; exit 1; }"
-  "cd \"$(git rev-parse --show-toplevel)\" && .venv/bin/python -m pytest -q -p no:cacheprovider"
+  "cd \"$(git rev-parse --show-toplevel)\" && env -u UPDATE_FORMULA_GOLDEN .venv/bin/python -m pytest -q -p no:cacheprovider"
   "cd \"$(git rev-parse --show-toplevel)\" && .venv/bin/ruff check src tests tools"
   "cd \"$(git rev-parse --show-toplevel)\" && .venv/bin/ruff format --check src tests tools"
 )

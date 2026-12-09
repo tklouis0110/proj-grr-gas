@@ -25,6 +25,12 @@ if len(TEXTS) != len(RECORDS):
 ROWS = {key: row for row, key in enumerate(TEXTS, start=spec.LANG_FIRST_ROW)}
 
 
+def check_language(language: str) -> None:
+    """知らない言語のキーは ValueError（生成器と CLI が同じ文で止まる）。"""
+    if language not in LANGUAGES:
+        raise ValueError(f"Unsupported language: {language}")
+
+
 def text(key: str, language: str) -> str:
     """1 つの言語の文。知らない言語は ValueError、知らないキーは KeyError。"""
     return TEXTS[key][LANGUAGES.index(language)]
