@@ -60,6 +60,12 @@ NAME_FIELDS = [
     "sheets.properties.title",
 ]
 VALUE_FIELDS = ["spreadsheetId", *GRID, "sheets.data.rowData.values.userEnteredValue"]
+# 空のセルの rowData は省かれるので、Ledger の行は範囲の広さを行と列の metadata の数で確かめる
+ROWS_FIELDS = [
+    *VALUE_FIELDS,
+    "sheets.data.rowMetadata.pixelSize",
+    "sheets.data.columnMetadata.pixelSize",
+]
 
 # 読みの名前 → 置くファイル（<kind>.<名前>.json）。どれも spreadsheetId を照らす
 RAW_FILES = {
@@ -136,7 +142,7 @@ def reads(kind: str) -> dict:
         }
         out["url"] = {"ranges": [ledger_url_cell()], "fields": VALUE_FIELDS}
     else:
-        out["rows"] = {"ranges": [ledger_rows_range()], "fields": VALUE_FIELDS}
+        out["rows"] = {"ranges": [ledger_rows_range()], "fields": ROWS_FIELDS}
     return out
 
 
@@ -318,7 +324,14 @@ def _check_rows(raw: dict) -> list[str]:
     except fr.RawError as exc:
         return [str(exc)]
     filled = sorted(fr.cell_table(raw).get(spec.SHEET_LEDGER, {}))
-    return [f"台帳の Ledger に値がある: {filled[:10]}"] if filled else []
+    if filled:
+        return [f"台帳の Ledger に値がある: {filled[:10]}"]
+    # 値が無いと読むのは、範囲の全部を読んだときだけ（空のセルの rowData は省かれる）
+    try:
+        fr._require_whole(raw, [ledger_rows_range()])
+    except fr.RawError as exc:
+        return [f"台帳の Ledger の行を全部は読んでいない: {exc}"]
+    return []
 
 
 # --- CLI ----------------------------------------------------------------

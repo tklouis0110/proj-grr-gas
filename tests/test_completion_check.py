@@ -110,6 +110,9 @@ def _write_good(folder) -> None:
                 ]
             elif name == "rows":
                 raw["sheets"] = [_cell_block("Ledger", "A2", {})]
+                block = raw["sheets"][0]["data"][0]
+                block["rowMetadata"] = [{"pixelSize": 21}] * 2000
+                block["columnMetadata"] = [{"pixelSize": 100}] * 27
             elif name == "cells" and kind == "ledger":
                 raw["sheets"] = [
                     _cell_block("Ledger", cell, {}) for cell in fixups.TEXT_PROBE_READ
@@ -323,6 +326,24 @@ def test_unread_ledger_rows_fail(good):
     _edit(good, "ledger.rows.json", change)
     problems = cc.check(good, STUDY_ID, LEDGER_ID)
     assert len(problems) == 1 and "台帳の Ledger の行を読んでいない" in problems[0]
+
+
+def test_truncated_ledger_rows_fail(good):
+    """Ledger の行を範囲の一部だけ読んだ（空のセルの rowData は省かれる）なら「空」と読まない。"""
+
+    def change(raw):
+        block = raw["sheets"][0]["data"][0]
+        block["rowMetadata"] = block["rowMetadata"][:999]
+
+    _edit(good, "ledger.rows.json", change)
+    problems = cc.check(good, STUDY_ID, LEDGER_ID)
+    assert len(problems) == 1 and "台帳の Ledger の行を全部は読んでいない" in problems[0]
+
+
+def test_reads_of_ledger_rows_ask_for_the_size():
+    fields = cc.reads("ledger")["rows"]["fields"]
+    assert "sheets.data.rowMetadata.pixelSize" in fields
+    assert "sheets.data.columnMetadata.pixelSize" in fields
 
 
 def test_unread_row_1001_cells_fail(good):
