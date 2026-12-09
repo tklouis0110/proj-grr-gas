@@ -62,4 +62,5 @@ ignore = [
 # CLI とツールの標準出力そのもの。print が出力仕様であって、混入ではない。
 "src/build.py" = ["T201"]
 "src/fixups.py" = ["T201"]
+"src/gas_constants.py" = ["T201"]
 "tools/*.py" = ["T201"]
