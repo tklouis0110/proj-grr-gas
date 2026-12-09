@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Write|Edit|Shell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pwsh -NoProfile -ExecutionPolicy Bypass -File './.codex/hooks/subagent-turn-cap.ps1'",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# build — MANIFEST から背骨のエンジン（<版の名前>/）を組み立て、全ファイルの sha256 を確かめる。
+# 使い方: build <MANIFEST.tsv> <archive の置き場> <local の置き場> <出力先の親>
+#   MANIFEST.tsv: 1 行目 "# version: <版の名前>"。以降 1 行 1 ファイルで <パス><TAB><元の版><TAB><sha256>。
+#                 元の版は上流の版（例 6.4.1・7.0.0）か local。# で始まる行と空行は読まない。
+#   archive の置き場: superpowers-<版>.tar.gz（中の最上位は <版>/）を置いたフォルダ。
+#   local の置き場: <版の名前>/<パス> に、書き換えたファイル（マニフェストの version だけ）を置いたフォルダ。
+# 出力先の親の下に <版の名前>/ を作る。すでにあれば止まる（上書きしない）。
+# Git Bash（Windows）と macOS の bash 3.2 の両方で動かす。GNU だけのオプションを使わない。
+set -eu
+
+if [ "$#" -ne 4 ]; then
+  echo "usage: build <MANIFEST.tsv> <archive dir> <local dir> <output parent>" >&2
+  exit 2
+fi
+manifest=$1; archive=$2; localdir=$3; parent=$4
+
+sha() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
+  else shasum -a 256 "$1" | cut -d' ' -f1; fi
+}
+
+version=$(sed -n '1s/^# version: *//p' "$manifest")
+if [ -z "$version" ]; then echo "build: $manifest: 1 行目に '# version: <版の名前>' がない" >&2; exit 1; fi
+out="$parent/$version"
+if [ -e "$out" ]; then echo "build: $out はすでにある。消すか別の名前にしてから回す（上書きしない）" >&2; exit 1; fi
+
+tmp="$parent/.build-$version.$$"
+# 最後まで来たときだけ 0 で終える。macOS の bash 3.2 は set -u の中断で EXIT の trap の $? が直前のコマンドの 0 になりうるので、$? だけに頼らない
+ok=0
+trap 'rc=$?; rm -rf "$tmp"; if [ "$ok" != 1 ] && [ "$rc" -eq 0 ]; then rc=1; fi; exit $rc' EXIT
+mkdir -p "$tmp/src" "$tmp/out"
+
+# 使う上流の版だけを展開する
+for src in $(grep -v '^#' "$manifest" | awk -F '\t' 'NF>=3 && $2!="local" {print $2}' | sort -u); do
+  tarball="$archive/superpowers-$src.tar.gz"
+  if [ ! -f "$tarball" ]; then echo "build: $tarball がない" >&2; exit 1; fi
+  tar -xzf "$tarball" -C "$tmp/src"
+  if [ ! -d "$tmp/src/$src" ]; then echo "build: $tarball の最上位が $src/ でない" >&2; exit 1; fi
+done
+
+count=0; bad=0
+while IFS="$(printf '\t')" read -r path src want; do
+  case "$path" in ''|'#'*) continue ;; esac
+  if [ "$src" = local ]; then from="$localdir/$version/$path"; else from="$tmp/src/$src/$path"; fi
+  if [ ! -f "$from" ]; then echo "build: 元が無い: $src $path" >&2; bad=$((bad+1)); continue; fi
+  mkdir -p "$tmp/out/$(dirname "$path")"
+  cp -p "$from" "$tmp/out/$path"
+  got=$(sha "$tmp/out/$path")
+  if [ "$got" != "$want" ]; then echo "build: sha256 が合わない: ${path}（MANIFEST $want / 実物 ${got}）" >&2; bad=$((bad+1)); fi
+  count=$((count+1))
+done < "$manifest"
+
+actual=$(cd "$tmp/out" && find . -type f | wc -l | tr -d ' ')
+if [ "$actual" != "$count" ]; then echo "build: ファイルの数が合わない（MANIFEST $count / 実物 ${actual}）" >&2; bad=$((bad+1)); fi
+if [ "$bad" -ne 0 ]; then echo "build: $bad 件の不一致。$out は作らない" >&2; exit 1; fi
+
+mv "$tmp/out" "$out"
+echo "build: $out を組み立てた（$count ファイル、sha256 はすべて MANIFEST と一致）"
+ok=1

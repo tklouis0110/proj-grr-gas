@@ -1,0 +1,32 @@
+# project_template リポジトリ自身の .gitignore。
+# この repo は Markdown のみ（SYSTEM_SPEC §2 の litmus）。誤って npm install 等を
+# 実行しても追跡されないよう、ジャンクガードを広めに張る。
+# ※ コード repo に配布する .gitignore は scripts/gitignore.template（別物）。
+
+# --- 誤混入ガード（テンプレ repo にコードは存在しない前提） ---
+node_modules/
+package.json
+package-lock.json
+# backbone/local/ のエンジンの package.json は版の一部（build が要る）なので追跡する
+!backbone/local/**/package.json
+.next/
+dist/
+build/
+out/
+.turbo/
+.vercel/
+.cache/
+__pycache__/
+.venv/
+venv/
+*.log
+
+# --- OS / エディタ ---
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# --- Claude Code の一時 worktree（git 管理外。旧版の複製が Grep に混ざるのを防ぐ） ---
+.claude/worktrees/

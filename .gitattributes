@@ -1,0 +1,15 @@
+# Windows と Mac の両方で編集するため、行末を LF に正規化する
+# （これが無いと、同じファイルを両 OS で開いただけで全行が差分になる）
+* text=auto eol=lf
+
+# PowerShell は Windows でのみ実行するので CRLF のままにする
+*.ps1 text eol=crlf
+
+# archive/ の圧縮物はバイト単位で保存する（行末の正規化をかけない）
+archive/*.tar.gz binary
+
+# backbone/local/ はバイト単位で保存する（上流のバイトに version の書き換えだけを重ねる。行末を変えると sha256 が MANIFEST と合わなくなる）
+backbone/local/** -text
+
+# backbone/roles/gstack/ は上流のバイトのまま保存する（行末を変えると sha256 が SOURCE.md と合わなくなる）
+backbone/roles/gstack/** -text

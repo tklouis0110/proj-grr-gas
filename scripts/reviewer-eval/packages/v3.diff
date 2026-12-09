@@ -1,0 +1,65 @@
+# Review package: base..v3
+
+## Commits
+ca1f0f4 v3: implement apply_discount with tests
+7b83852 clean: implement apply_discount with tests
+
+## Files changed
+ src/pricing.py        | 14 ++++++++++++++
+ tests/test_pricing.py | 27 +++++++++++++++++++++++++++
+ 2 files changed, 41 insertions(+)
+
+## Diff
+diff --git a/src/pricing.py b/src/pricing.py
+new file mode 100644
+index 0000000..bdcc4d1
+--- /dev/null
++++ b/src/pricing.py
+@@ -0,0 +1,14 @@
++"""Pricing helpers."""
++
++from decimal import Decimal
++
++
++def apply_discount(price: Decimal, rate: Decimal) -> Decimal:
++    """Return ``price`` reduced by ``rate`` percent.
++
++    ``rate`` must lie in the closed interval [0, 100]; ``Decimal("25")`` means
++    25% off. Raises ``ValueError`` when ``rate`` is outside that range.
++    """
++    if not (Decimal(0) <= rate <= Decimal(100)):
++        raise ValueError(f"rate must be between 0 and 100 inclusive, got {rate}")
++    return price * (Decimal(1) - rate / Decimal(100))
+diff --git a/tests/test_pricing.py b/tests/test_pricing.py
+new file mode 100644
+index 0000000..fb89099
+--- /dev/null
++++ b/tests/test_pricing.py
+@@ -0,0 +1,27 @@
++from decimal import Decimal
++
++import pytest
++
++from src.pricing import apply_discount
++
++
++def test_applies_percentage_rate():
++    assert apply_discount(Decimal("100.00"), Decimal("25")) == Decimal("75.00")
++
++
++def test_zero_rate_returns_price_unchanged():
++    assert apply_discount(Decimal("19.99"), Decimal("0")) == Decimal("19.99")
++
++
++def test_full_rate_returns_zero():
++    assert apply_discount(Decimal("19.99"), Decimal("100")) == Decimal("0")
++
++
++def test_result_is_decimal():
++    assert isinstance(apply_discount(Decimal("10"), Decimal("10")), Decimal)
++
++
++@pytest.mark.parametrize("rate", [Decimal("-1"), Decimal("101")])
++def test_out_of_range_rate_raises(rate):
++    with pytest.raises(ValueError):
++        apply_discount(Decimal("10"), rate)

@@ -1,0 +1,54 @@
+# Review package: base..v1
+
+## Commits
+355d852 v1: implement apply_discount with tests
+7b83852 clean: implement apply_discount with tests
+
+## Files changed
+ src/pricing.py        | 11 +++++++++++
+ tests/test_pricing.py | 19 +++++++++++++++++++
+ 2 files changed, 30 insertions(+)
+
+## Diff
+diff --git a/src/pricing.py b/src/pricing.py
+new file mode 100644
+index 0000000..08c84dc
+--- /dev/null
++++ b/src/pricing.py
+@@ -0,0 +1,11 @@
++"""Pricing helpers."""
++
++from decimal import Decimal
++
++
++def apply_discount(price: Decimal, rate: Decimal) -> Decimal:
++    """Return ``price`` reduced by the fraction ``rate``.
++
++    ``rate`` is a fraction; ``Decimal("0.25")`` means 25% off.
++    """
++    return price * (Decimal(1) - rate)
+diff --git a/tests/test_pricing.py b/tests/test_pricing.py
+new file mode 100644
+index 0000000..2c2eeab
+--- /dev/null
++++ b/tests/test_pricing.py
+@@ -0,0 +1,19 @@
++from decimal import Decimal
++
++from src.pricing import apply_discount
++
++
++def test_applies_fractional_rate():
++    assert apply_discount(Decimal("100.00"), Decimal("0.25")) == Decimal("75.00")
++
++
++def test_zero_rate_returns_price_unchanged():
++    assert apply_discount(Decimal("19.99"), Decimal("0")) == Decimal("19.99")
++
++
++def test_full_rate_returns_zero():
++    assert apply_discount(Decimal("19.99"), Decimal("1")) == Decimal("0")
++
++
++def test_result_is_decimal():
++    assert isinstance(apply_discount(Decimal("10"), Decimal("0.1")), Decimal)

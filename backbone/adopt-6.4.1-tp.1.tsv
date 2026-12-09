@@ -1,0 +1,8 @@
+# 6.4.1-tp.1 で 7.0.0 から採るファイル（計画 §2。どれも不具合・セキュリティの直し）
+hooks/session-start	7.0.0
+hooks/run-hook.cmd	7.0.0
+skills/subagent-driven-development/scripts/sdd-workspace	7.0.0
+skills/executing-plans/scripts/task-done	7.0.0
+skills/requesting-code-review/SKILL.md	7.0.0
+skills/systematic-debugging/SKILL.md	7.0.0
+skills/brainstorming/scripts/server.cjs	7.0.0

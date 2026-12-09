@@ -1,0 +1,28 @@
+{
+  "extraKnownMarketplaces": {
+    "superpowers-tp": {
+      "source": {
+        "source": "github",
+        "repo": "tklouis0110/superpowers-tp",
+        "ref": "6.4.1-tp.1"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "superpowers@superpowers-tp": true
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ \"$CLAUDE_CODE_REMOTE\" = true ]; then bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/subagent-turn-cap.sh\"; fi",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

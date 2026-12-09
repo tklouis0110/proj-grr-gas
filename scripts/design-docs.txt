@@ -1,0 +1,16 @@
+# 版の前の design-review（review-due）が見る設計文書（1 行 1 パターン。** はフォルダをまたぐ、* はまたがない）。
+# spec docs/superpowers/specs/2026-11-23-review-restructure-design.md §2.7 の R1。scripts/README「版の前の design-review」
+scripts/design-docs.txt
+PROCESS.md
+scripts/pointer.template.md
+backbone/adapter-*.md
+backbone/prompts/*.md
+backbone/roles/**
+.claude/skills/*/SKILL.md
+DECISIONS.md
+docs/APPLY_RELEASE.md
+GLOSSARY.md
+scripts/README.md
+.codex/hooks/README.md
+scripts/harness-files.txt
+.claude/workflows/*.js
