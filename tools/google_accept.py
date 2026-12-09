@@ -91,6 +91,7 @@ class AcceptBook:
     writes: list[list] | None = (
         None  # 後直しの後に台帳の行 2 から書く値（latest_after）
     )
+    ledger: bool = False  # 台帳の冊（上げた後に台帳の後直しを送る）
 
 
 # --- 調査の例 ---------------------------------------------------------------
@@ -356,7 +357,11 @@ def add_accept_sheet(wb, name: str, checks: list[Check]) -> None:
 
 
 def fingerprint(wb) -> str:
-    """ブックの中身（全セルの値と式・名前付き範囲）の指紋。1 セルでも変われば名前が変わる。"""
+    """ブックの中身の指紋。1 つでも変われば名前が変わる。
+
+    全セルの値と式・表示形式（General 以外）・入力規則・条件付き書式・名前付き範囲（P2b で
+    表示形式・入力規則・条件付き書式を足した。P2a の最終レビューの Ruling）。
+    """
     digest = hashlib.sha256()
     for ws in wb.worksheets:
         digest.update(ws.title.encode())
@@ -364,6 +369,32 @@ def fingerprint(wb) -> str:
             for cell in row:
                 if cell.value is not None:
                     digest.update(f"{cell.coordinate}={cell.value!r}\n".encode())
+                if cell.number_format != "General":
+                    digest.update(f"{cell.coordinate}#{cell.number_format}\n".encode())
+        for v in ws.data_validations.dataValidation:
+            rule = (
+                str(v.sqref),
+                v.type,
+                v.operator,
+                v.formula1,
+                v.formula2,
+                v.showErrorMessage,
+                v.error,
+            )
+            digest.update(f"dv={rule!r}\n".encode())
+        for conditional in ws.conditional_formatting:
+            for rule in conditional.rules:
+                dxf = rule.dxf
+                look = (
+                    dxf.fill.bgColor.rgb
+                    if dxf and dxf.fill and dxf.fill.bgColor
+                    else None,
+                    dxf.font.color.rgb if dxf and dxf.font and dxf.font.color else None,
+                    bool(dxf and dxf.font and dxf.font.b),
+                )
+                digest.update(
+                    f"cf={conditional.sqref}|{rule.priority}|{rule.formula}|{look}\n".encode()
+                )
     for key in sorted(wb.defined_names):
         digest.update(f"{key}={wb.defined_names[key].attr_text}\n".encode())
     return digest.hexdigest()[:10]
@@ -384,8 +415,7 @@ def book_name(
 
     台帳の冊（`ledger`）は、上げた後に送る後直しの要求（`fixups.ledger_requests`）も入れる。
     期待値・合否の式・後直しを直したら名前が変わり、古い読み戻しは使われない。`_accept` を
-    足す前に決める（名前を A1 に入れるため）。表示形式は P2b で入れる（入れると全冊の名前が
-    変わるので、P2b の上げ直しにまとめる）。
+    足す前に決める（名前を A1 に入れるため）。
     """
     digest = hashlib.sha256(fingerprint(wb).encode())
     if ledger:
@@ -409,10 +439,11 @@ def _finish(
     checks: list[Check],
     expect_bad: tuple[str, ...] | None = None,
     writes: list[list] | None = None,
+    ledger: bool = False,
 ) -> AcceptBook:
-    name = book_name(stem, wb, checks, writes, ledger=stem.startswith("latest"))
+    name = book_name(stem, wb, checks, writes, ledger=ledger)
     add_accept_sheet(wb, name, checks)
-    return AcceptBook(name, wb, checks, expect_bad, writes)
+    return AcceptBook(name, wb, checks, expect_bad, writes, ledger)
 
 
 def books() -> list[AcceptBook]:
@@ -436,15 +467,26 @@ def books() -> list[AcceptBook]:
     rows = [
         None if r is None else _ledger_row(i, *r) for i, r in enumerate(LATEST_ROWS)
     ]
-    out.append(_finish("latest", _ledger_book(rows), latest_checks(rows)))
+    out.append(_finish("latest", _ledger_book(rows), latest_checks(rows), ledger=True))
     overflow = _overflow_rows()
     out.append(
-        _finish("latest_overflow", _ledger_book(overflow), _overflow_checks(overflow))
+        _finish(
+            "latest_overflow",
+            _ledger_book(overflow),
+            _overflow_checks(overflow),
+            ledger=True,
+        )
     )
     after = [_ledger_row(i, *r) for i, r in enumerate(AFTER_ROWS)]
     writes = [[_cell(row[key]) for key in spec.LEDGER_COLUMNS] for row in after]
     out.append(
-        _finish("latest_after", _ledger_book([]), latest_checks(after), writes=writes)
+        _finish(
+            "latest_after",
+            _ledger_book([]),
+            latest_checks(after),
+            writes=writes,
+            ledger=True,
+        )
     )
     return out
 
@@ -454,7 +496,8 @@ def books() -> list[AcceptBook]:
 
 def parse(text: str) -> dict[str, str]:
     pairs = dict(part.split("=", 1) for part in text.strip().split(PAIR))
-    assert set(pairs) == {"book", "n", "bad", "first"}, pairs
+    if set(pairs) != {"book", "n", "bad", "first"}:
+        raise ValueError(f"A1 の項目が違う: {sorted(pairs)}")
     return pairs
 
 
@@ -515,7 +558,7 @@ def check() -> tuple[int, list[str]]:
             continue
         try:
             problems += judge(book, lines[1])
-        except (AssertionError, ValueError) as error:
+        except ValueError as error:
             problems.append(f"{book.name}: 読み戻しが読めない（{error}）")
     if missing:
         return 3, [f"読み戻しが無い: {name}" for name in missing]
