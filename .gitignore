@@ -1,14 +1,9 @@
-# project_template リポジトリ自身の .gitignore。
-# この repo は Markdown のみ（SYSTEM_SPEC §2 の litmus）。誤って npm install 等を
-# 実行しても追跡されないよう、ジャンクガードを広めに張る。
-# ※ コード repo に配布する .gitignore は scripts/gitignore.template（別物）。
+# コード repo 用 .gitignore（new-project.mjs が配置する）
+# SYSTEM_SPEC §2 の litmus:「ビルド物が出るか」= 出るものは追跡しない
+# ※ package.json / package-lock.json は意図的に除外しない（コード repo では追跡すべきもの）
 
-# --- 誤混入ガード（テンプレ repo にコードは存在しない前提） ---
+# --- ビルド物・依存 ---
 node_modules/
-package.json
-package-lock.json
-# backbone/local/ のエンジンの package.json は版の一部（build が要る）なので追跡する
-!backbone/local/**/package.json
 .next/
 dist/
 build/
@@ -16,9 +11,25 @@ out/
 .turbo/
 .vercel/
 .cache/
+
+# --- Python ---
 __pycache__/
+*.py[cod]
 .venv/
 venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# --- 秘密情報（PATTERNS.md §5） ---
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+credentials.json
+
+# --- ログ ---
 *.log
 
 # --- OS / エディタ ---
@@ -27,6 +38,13 @@ Thumbs.db
 desktop.ini
 .vscode/
 .idea/
+# Office のロックファイル（Excel・Word を開いている間にできる。上流レビュー 2026-11-29#2）
+~$*
 
-# --- Claude Code の一時 worktree（git 管理外。旧版の複製が Grep に混ざるのを防ぐ） ---
+# --- superpowers の作業フォルダ（subagent-driven-development の ledger・brief。PROCESS §3.2 で vault へ回収する） ---
+.superpowers/
+
+# --- Claude Code の隔離 worktree（PROCESS §11.4 の並列の task の作業ツリー。検査 7 の未コミットに出さない） ---
 .claude/worktrees/
+# --- verify の候補（行数の ratchet。PROCESS §9.2） ---
+.verify/

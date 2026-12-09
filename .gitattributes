@@ -1,15 +1,7 @@
-# Windows と Mac の両方で編集するため、行末を LF に正規化する
-# （これが無いと、同じファイルを両 OS で開いただけで全行が差分になる）
-* text=auto eol=lf
+# コード repo 用 .gitattributes（new-project.mjs が配置する。project_template 自身の .gitattributes とは別物）
+# verify.sh は Mac・WSL2・Linux と、Windows では Git Bash で走る。core.autocrlf=true の Windows で clone すると
+# CRLF になり、bash が動かない（proj-gantt_pm・proj-erp_mono_repo が手で足していた行）。
+*.sh text eol=lf
 
-# PowerShell は Windows でのみ実行するので CRLF のままにする
+# PowerShell の入口（verify.ps1・Codex のターン上限 hook）は CRLF のままにする（project_template と同じ）
 *.ps1 text eol=crlf
-
-# archive/ の圧縮物はバイト単位で保存する（行末の正規化をかけない）
-archive/*.tar.gz binary
-
-# backbone/local/ はバイト単位で保存する（上流のバイトに version の書き換えだけを重ねる。行末を変えると sha256 が MANIFEST と合わなくなる）
-backbone/local/** -text
-
-# backbone/roles/gstack/ は上流のバイトのまま保存する（行末を変えると sha256 が SOURCE.md と合わなくなる）
-backbone/roles/gstack/** -text

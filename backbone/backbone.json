@@ -1,8 +1,0 @@
-{
-  "version": "6.4.1-tp.1",
-  "marketplace": "superpowers-tp",
-  "upstream": [
-    { "version": "6.4.1", "sha": "5bf4e78011075bcfc0dc295f0724994cd123ee71" },
-    { "version": "7.0.0", "sha": "bb92a77741419a4ab5f06e711a283343f1ada0c3" }
-  ]
-}
