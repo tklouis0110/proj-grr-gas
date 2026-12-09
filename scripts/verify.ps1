@@ -24,7 +24,9 @@ $ErrorActionPreference = 'Continue'
 #   'npm run lint --silent'
 #   'npx tsc --noEmit'
 $Checks = @(
-  # 'pytest tests/ -q'
+  '.venv\Scripts\python.exe -m pytest -q -p no:cacheprovider',
+  '.venv\Scripts\ruff.exe check src tests tools',
+  '.venv\Scripts\ruff.exe format --check src tests tools'
 )
 
 if ($Checks.Count -eq 0) {

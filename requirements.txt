@@ -1,0 +1,5 @@
+openpyxl>=3.1
+pytest>=8.0  # tests/ を回すためだけ。生成物には要らない
+ruff>=0.6  # lint と整形の検査（scripts/verify.sh が呼ぶ）
+numpy>=2.0  # 受入の手計算と、その照らし（tools/・tests/）だけ
+scipy>=1.13  # 受入の手計算の p 値（scipy.stats.f.sf）だけ
