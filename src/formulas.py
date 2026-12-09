@@ -461,6 +461,10 @@ def _chosen(ar: str | None, anova: str) -> str:
     return f'IF(CFG_METHOD="{spec.METHOD_AR}",{ar or chr(34) * 2},{anova})'
 
 
+def _tol(sigma: str) -> str:
+    return f"100*CFG_SPREAD*{sigma}/CALC_TOLERANCE"
+
+
 def _report_components() -> dict[str, str]:
     """Report の成分の表（行 15〜19）: AR %TV・ANOVA %TV・選んだ方式の %寄与・%TV・%公差。"""
     col = spec.REPORT_COMPONENT_COLUMNS
@@ -478,13 +482,9 @@ def _report_components() -> dict[str, str]:
         cells[f"{col['pct']}{row}"] = "=" + _chosen(
             f"{ar}_PCT" if ar else None, f"{anova}_PCT"
         )
-
-        def tol(sigma: str) -> str:
-            return f"100*CFG_SPREAD*{sigma}/CALC_TOLERANCE"
-
         cells[f"{col['tol_pct']}{row}"] = _gate(
             f'IF(OR(R_ZERO,CALC_TOLERANCE=""),"",'
-            f"{_chosen(tol(ar) if ar else None, tol(anova))})"
+            f"{_chosen(_tol(ar) if ar else None, _tol(anova))})"
         )
     row = spec.REPORT_EXTRA_ROWS
     cells[f"B{row['ndc']}"] = "=AR_NDC"
@@ -601,9 +601,8 @@ def input_rules() -> list[tuple[str, str, str]]:
     """
     first, last = spec.PART_COLUMNS[0], spec.PART_COLUMNS[-1]
     total = spec.INPUT_TOTAL_COLUMN
-    part_of = (
-        f"COLUMN()-{ord(first) - ord('A')}"  # B（2 列目）→ 部品 1。部品の列は 1 文字
-    )
+    # B（2 列目）→ 部品 1。部品の列は 1 文字
+    part_of = f"COLUMN()-{ord(first) - ord('A')}"
     rules: list[tuple[str, str, str]] = []
     for i in range(spec.MAX_APPRAISERS):
         row = spec.input_range_row(i)

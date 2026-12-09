@@ -74,13 +74,18 @@ def _sheet_ledger(wb: Workbook, language: str) -> None:
     layout.finalize_sheet(ws, f"A{spec.LEDGER_FIRST_ROW}")
 
 
+def _latest_column(key: str) -> str:
+    """Latest の列の文字（LATEST_COLUMNS の並びで A から）。"""
+    return chr(ord("A") + spec.LATEST_COLUMNS.index(key))
+
+
 def _sheet_latest(wb: Workbook) -> None:
     ws = wb.create_sheet(spec.SHEET_LATEST)
     last_column = chr(ord("A") + len(spec.LATEST_COLUMNS) - 1)  # H
     layout.setup_sheet(ws, "LATEST", "title.Latest", last_column)
     # 旗の列 L は行 2〜1001 にかかるので、L にかかる結合を作らない（題も結合しない）
-    for index, key in enumerate(spec.LATEST_COLUMNS):
-        col = chr(ord("A") + index)
+    for key in spec.LATEST_COLUMNS:
+        col = _latest_column(key)
         layout.header(ws, f"{col}{spec.ROW_HEADER}", f"@ledger.{key}")
         ws.column_dimensions[col].width = _WIDTHS.get(key, 12)
         _column_cells(
@@ -100,8 +105,8 @@ def _sheet_latest(wb: Workbook) -> None:
     ws[spec.LATEST_OVERFLOW_CELL].number_format = NF_INT
     ws[spec.LATEST_OVERFLOW_CELL].font = styles.font("red", bold=True, number=True)
     ws.column_dimensions[spec.LATEST_FLAG_COLUMN].hidden = True
-    verdict_col = chr(ord("A") + spec.LATEST_COLUMNS.index("verdict"))
-    due_col = chr(ord("A") + spec.LATEST_COLUMNS.index("due_date"))
+    verdict_col = _latest_column("verdict")
+    due_col = _latest_column("due_date")
     first, last = spec.LATEST_FIRST_ROW, spec.LATEST_LAST_ROW
     for level, formatting in styles.verdict_fills().items():
         ws.conditional_formatting.add(

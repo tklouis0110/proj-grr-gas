@@ -54,9 +54,7 @@ def config_validation(item: spec.ConfigItem, language: str) -> DataValidation | 
         return None
     say = i18n.text
     if item.choices:
-        listed = ",".join(
-            _number(c) if not isinstance(c, str) else c for c in item.choices
-        )
+        listed = ",".join(c if isinstance(c, str) else _number(c) for c in item.choices)
         dv = DataValidation(type="list", formula1=f'"{listed}"')
         message = say("valid.list", language).replace("{list}", listed)
     elif item.kind == spec.KIND_DATE:
@@ -114,11 +112,10 @@ def _sheet_config(wb: Workbook, language: str) -> None:
     for item in spec.CONFIG_ITEMS:
         layout.label(ws, f"{spec.CONFIG_LABEL_COLUMN}{item.row}", f"@config.{item.key}")
         cell = ws[item.cell]
-        cell.number_format = config_format(
-            item
-        )  # 値より先に置く（"@" の番号を数にしない）
+        number_format = config_format(item)
+        cell.number_format = number_format  # 値より先に置く（"@" の番号を数にしない）
         cell.value = language if item.key == "CFG_LANG" else item.default
-        layout.style_input(cell, config_format(item))
+        layout.style_input(cell, number_format)
         layout.note(cell, i18n.text(f"note.{item.key}", language))
         validation = config_validation(item, language)
         if validation is not None:
