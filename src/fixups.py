@@ -55,6 +55,11 @@ LEDGER_ROW_COUNT = 2001
 FORMAT_RUN_MIN_ROWS = 40
 DATE_FORMATS = ("yyyy-mm-dd", "yyyy-mm-dd hh:mm:ss")
 
+# 図の大きさの換算（列幅の文字数 → ピクセル）
+PIXELS_PER_CHAR = 7
+COLUMN_PADDING_PIXELS = 5
+DEFAULT_COLUMN_WIDTH = 8.43
+
 
 class FixupError(ValueError):
     """後直しを作れない入力（シートが無い・未知の入力規則など）。"""
@@ -635,7 +640,7 @@ def _chart_spec(chart: Chart, meta: dict) -> dict:
 
 # Report の列の幅（openpyxl の文字数）→ px。行は既定の高さ（pt）→ px。
 def _column_pixels(width: float) -> int:
-    return round(width * 7 + 5)
+    return round(width * PIXELS_PER_CHAR + COLUMN_PADDING_PIXELS)
 
 
 def _chart_size(wb: Workbook, chart: Chart) -> tuple[int, int]:
@@ -643,7 +648,9 @@ def _chart_size(wb: Workbook, chart: Chart) -> tuple[int, int]:
     anchor = spec.REPORT_CHART_ANCHORS[chart.key]
     min_col, _, _, _ = range_boundaries(anchor)
     width = sum(
-        _column_pixels(ws.column_dimensions[get_column_letter(c)].width or 8.43)
+        _column_pixels(
+            ws.column_dimensions[get_column_letter(c)].width or DEFAULT_COLUMN_WIDTH
+        )
         for c in range(min_col, min_col + chart.width_columns)
     )
     height = round(chart.height_rows * styles.ROW_HEIGHT * 4 / 3)
