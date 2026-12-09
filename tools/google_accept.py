@@ -97,12 +97,12 @@ class AcceptBook:
 
 
 def _used_scale(example: dict) -> float:
-    c = example["config"]
+    config = example["config"]
     values = [
         example["values"][who][t][j]
-        for who in spec.APPRAISERS[: c["appraisers"]]
-        for t in range(c["trials"])
-        for j in range(c["parts"])
+        for who in spec.APPRAISERS[: config["appraisers"]]
+        for t in range(config["trials"])
+        for j in range(config["parts"])
     ]
     return max(abs(v) for v in values if isinstance(v, int | float))
 
@@ -134,12 +134,9 @@ def study_checks(example: dict, language: str = "ja") -> list[Check]:
                 ("xbar", spec.ar_mean_row(i)),
                 ("rbar", spec.ar_range_row(i)),
             ):
+                key = f"{kind}_{letter}"
                 ref = spec.absolute(spec.SHEET_AR, f"{spec.AR_TOTAL_COLUMN}{row}")
-                checks.append(
-                    Check(
-                        f"ar.{kind}_{letter}", ref, want["ar"][f"{kind}_{letter}"], tol
-                    )
-                )
+                checks.append(Check(f"ar.{key}", ref, want["ar"][key], tol))
     report = spec.SHEET_REPORT
     checks.append(
         Check(
@@ -273,7 +270,8 @@ def _ledger_book(rows: list[dict | None]):
 
 
 def latest_checks(rows: list[dict | None]) -> list[Check]:
-    want = latest_expected([r for r in rows if r is not None])
+    filled = [r for r in rows if r is not None]
+    want = latest_expected(filled)
     checks = []
     for k, row in enumerate(want):
         r = spec.LATEST_FIRST_ROW + k
@@ -285,7 +283,7 @@ def latest_checks(rows: list[dict | None]) -> list[Check]:
     checks.append(
         Check("latest.end", spec.absolute(spec.SHEET_LATEST, f"A{end}"), None)
     )
-    over = max(0, len([r for r in rows if r is not None]) - spec.LEDGER_MAX_ROWS)
+    over = max(0, len(filled) - spec.LEDGER_MAX_ROWS)
     checks.append(Check("latest.overflow", spec.LATEST_OVERFLOW_NAME, over))
     return checks
 
@@ -544,8 +542,10 @@ def main(argv: list[str]) -> int:
             return 2
         last = spec.LEDGER_FIRST_ROW + len(book.writes) - 1
         end = spec.ledger_column(spec.LEDGER_COLUMNS[-1])
-        rng = f"{spec.SHEET_LEDGER}!A{spec.LEDGER_FIRST_ROW}:{end}{last}"
-        print(json.dumps({"range": rng, "values": book.writes}, ensure_ascii=False))
+        cell_range = f"{spec.SHEET_LEDGER}!A{spec.LEDGER_FIRST_ROW}:{end}{last}"
+        print(
+            json.dumps({"range": cell_range, "values": book.writes}, ensure_ascii=False)
+        )
         return 0
     if argv == ["check"]:
         code, lines = check()

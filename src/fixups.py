@@ -47,7 +47,7 @@ def ledger_requests(sheet_ids: dict[str, int]) -> list[dict]:
     ledger, latest = sheet_ids[spec.SHEET_LEDGER], sheet_ids[spec.SHEET_LATEST]
     cells = formulas.ledger_formulas()[spec.SHEET_LATEST]
     first, flag = spec.LATEST_FIRST_ROW, spec.LATEST_FLAG_COLUMN
-    heads = [
+    head_formulas = [
         _formula(cells[f"{chr(ord('A') + i)}{first}"])
         for i in range(len(spec.LATEST_COLUMNS))
     ]
@@ -73,7 +73,7 @@ def ledger_requests(sheet_ids: dict[str, int]) -> list[dict]:
         {
             "updateCells": {
                 "start": {"sheetId": latest, "rowIndex": first - 1, "columnIndex": 0},
-                "rows": [{"values": heads}],
+                "rows": [{"values": head_formulas}],
                 "fields": "userEnteredValue",
             }
         },
