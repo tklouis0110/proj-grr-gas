@@ -26,7 +26,10 @@ set -u
 #   "npm run lint --silent"
 #   "npx tsc --noEmit"
 CHECKS=(
-  # "pytest tests/ -q"
+  "cd \"$(git rev-parse --show-toplevel)\" && test -x .venv/bin/python || { echo '.venv が無い。uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt'; exit 1; }"
+  "cd \"$(git rev-parse --show-toplevel)\" && .venv/bin/python -m pytest -q -p no:cacheprovider"
+  "cd \"$(git rev-parse --show-toplevel)\" && .venv/bin/ruff check src tests tools"
+  "cd \"$(git rev-parse --show-toplevel)\" && .venv/bin/ruff format --check src tests tools"
 )
 
 if [ "${#CHECKS[@]}" -eq 0 ]; then
