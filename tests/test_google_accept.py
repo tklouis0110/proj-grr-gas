@@ -218,3 +218,43 @@ def test_cli_requests_gives_the_ledger_requests(capsys):
     assert got == google_accept.fixups.ledger_requests(
         {spec.SHEET_LEDGER: 11, spec.SHEET_LATEST: 22}
     )
+
+
+def test_ledger_books_are_marked_explicitly(books):
+    """台帳の冊は名前の頭でなく印で決める（P2a の再レビュー Minor 1）。"""
+    marked = [b.name.rsplit("-", 1)[0] for b in books if b.ledger]
+    assert marked == ["latest", "latest_overflow", "latest_after"]
+
+
+def test_parse_refuses_a_cell_without_the_four_items_even_under_python_O():
+    with pytest.raises(ValueError, match="項目"):
+        google_accept.parse("book=x¦n=1¦bad=0")
+
+
+def test_names_follow_formats_validations_and_conditional_formats():
+    """表示形式・入力規則・条件付き書式を変えると名前が変わる（P2a の最終レビューの Ruling）。"""
+    from src.workbook import build_study
+
+    base = google_accept.fingerprint(build_study("ja"))
+    wb = build_study("ja")
+    wb["Report"]["B11"].number_format = "0.00"
+    assert google_accept.fingerprint(wb) != base
+    wb = build_study("ja")
+    wb["Config"].data_validations.dataValidation[0].formula1 = '"ja,en"'
+    assert google_accept.fingerprint(wb) != base
+    wb = build_study("ja")
+    next(iter(wb["Report"].conditional_formatting)).rules[0].formula = ['R_VERDICT="X"']
+    assert google_accept.fingerprint(wb) != base
+
+
+def test_names_follow_the_colours_and_the_strictness():
+    from src.workbook import build_study
+
+    base = google_accept.fingerprint(build_study("ja"))
+    wb = build_study("ja")
+    rule = next(iter(wb["Report"].conditional_formatting)).rules[0]
+    rule.dxf.fill.bgColor.rgb = "FF000000"
+    assert google_accept.fingerprint(wb) != base
+    wb = build_study("ja")
+    wb["Config"].data_validations.dataValidation[0].showErrorMessage = False
+    assert google_accept.fingerprint(wb) != base
