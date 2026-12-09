@@ -94,13 +94,24 @@ def ledger_url_cell() -> str:
     return f"{spec.SHEET_CONFIG}!{cell}"
 
 
+def _a1(sheet: str, min_col: int, min_row: int, max_col: int, max_row: int) -> str:
+    return (
+        f"{sheet}!{get_column_letter(min_col)}{min_row}:"
+        f"{get_column_letter(max_col)}{max_row}"
+    )
+
+
 def note_ranges(kind: str) -> list[str]:
     if kind != "study":
         return []
     return [
-        f"{box['sheet']}!{get_column_letter(box['column'])}{box['row']}:"
-        f"{get_column_letter(box['column'] + box['columns'] - 1)}"
-        f"{box['row'] + box['rows'] - 1}"
+        _a1(
+            box["sheet"],
+            box["column"],
+            box["row"],
+            box["column"] + box["columns"] - 1,
+            box["row"] + box["rows"] - 1,
+        )
         for box in gas_constants.constants()["notes"]
     ]
 
@@ -270,13 +281,6 @@ def _check_after(kind: str, got: dict[str, dict]) -> list[str]:
     return fixups.check_readback(_expected(kind), after)
 
 
-def _a1(sheet: str, min_col: int, min_row: int, max_col: int, max_row: int) -> str:
-    return (
-        f"{sheet}!{get_column_letter(min_col)}{min_row}:"
-        f"{get_column_letter(max_col)}{max_row}"
-    )
-
-
 def _check_names(kind: str, raw: dict) -> list[str]:
     """名前付き範囲が全部あり、生成器のブックと同じシートの同じ番地を指す。"""
     titles = {
@@ -361,12 +365,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     for problem in problems:
         print(f"X {problem}")
-    print(
-        "完成物の読み戻し: 定義と同じ"
-        if not problems
-        else f"完成物の読み戻し: 食い違い {len(problems)} 件"
-    )
-    return 1 if problems else 0
+    if problems:
+        print(f"完成物の読み戻し: 食い違い {len(problems)} 件")
+        return 1
+    print("完成物の読み戻し: 定義と同じ")
+    return 0
 
 
 if __name__ == "__main__":
