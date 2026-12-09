@@ -231,6 +231,15 @@ AR_SUMMARY = (
     "AR_GRR_TOL_PCT",
 )
 AR_VALUE_COLUMN = "B"
+AR_NAME_COLUMN = "C"
+# 図の線（行 55〜58。部品の列 B〜K。図 2・3 のデータ。P1b）
+AR_LINES = ("UCL_R", "XBARBAR", "XBAR_UCL", "XBAR_LCL")
+AR_CHART_HEADER_ROW = AR_FIRST_SUMMARY_ROW + len(AR_SUMMARY) + 1  # 54
+
+
+def ar_line_row(key: str) -> int:
+    return AR_CHART_HEADER_ROW + 1 + AR_LINES.index(key)
+
 
 # --- ANOVA（行 4〜6: 測定者 i・部品 j の回の平方和、L 列が測定者の和）---
 ANOVA_TOTAL_COLUMN = "L"
@@ -287,9 +296,12 @@ ANOVA_SUMMARY = (
     "AN_GRR_TOL_PCT",
 )
 ANOVA_VALUE_COLUMN = "B"
+ANOVA_NAME_COLUMN = "C"
 
 # --- Report（判定と、転記で読む値。名前が契約で、番地は見た目の都合で動かしてよい）---
-REPORT_VALUE_COLUMN = "C"
+# 値は隠す列 Z（Y 列に名前）。見える報告（行 1〜66）は Z の名前を引く（P1b）。
+REPORT_VALUE_COLUMN = "Z"
+REPORT_NAME_COLUMN = "Y"
 REPORT_FIRST_ROW = 5
 REPORT_VALUES = (
     "R_VERDICT",
@@ -311,6 +323,34 @@ REPORT_VALUES = (
     "R_ZERO",
 )
 
+# Report の見える報告（P1b。A4 横 1 ページ）。成分の表は図 1 のデータ（図は P2 の後直しが作る）。
+REPORT_LAST_COLUMN = "L"
+REPORT_VERDICT_CELL = "B10"
+REPORT_REASON_CELL = "D10"
+REPORT_COMPONENTS = ("EV", "AV", "INT", "GRR", "PV")
+REPORT_COMPONENT_FIRST_ROW = 15
+REPORT_COMPONENT_COLUMNS = {
+    "ar_pct": "B",
+    "anova_pct": "C",
+    "contrib": "D",
+    "pct": "E",
+    "tol_pct": "F",
+}
+# 成分の表の下の行（ndc・%GRR 公差・交互作用の F・p・プール）
+REPORT_EXTRA_ROWS = {
+    key: REPORT_COMPONENT_FIRST_ROW + len(REPORT_COMPONENTS) + offset
+    for offset, key in enumerate(("ndc", "grr_tol", "f", "p", "pooled"))
+}
+REPORT_NOTE_ROWS = (27, 28, 29)
+# 図の左上（題はその 1 つ上のセルの式。xbar ADR-025）。図の大きさは P2 が決める。
+REPORT_CHART_ANCHORS = {
+    "components": "A33",
+    "range": "G33",
+    "mean": "A51",
+    "interaction": "G51",
+}
+REPORT_PRINT_AREA = "A1:L68"
+
 # --- Coef（係数表。行 4〜12 が m = 2〜10）---
 COEF_FIRST_ROW = 4
 COEF_M_VALUES = tuple(range(2, 11))
@@ -322,6 +362,13 @@ COEF_COLUMNS = {
     "COEF_D4": "E",
     "COEF_A2": "F",
 }
+
+
+# --- lang（言語の文の表。A キー・B ja・C en・D th・E 選んだ言語の文。G 言語のキー・H 言語の番号）---
+LANG_FIRST_ROW = 2
+LANG_CODE_RANGE = "G2:G4"
+LANG_INDEX_NAME = "LANG_INDEX"
+LANG_INDEX_CELL = "H2"
 
 
 def _summary_cells(
@@ -339,6 +386,7 @@ AR_XBARBAR_CELL = f"{AR_TOTAL_COLUMN}{AR_PART_MEAN_ROW}"
 def study_names() -> dict[str, str]:
     """調査ファイルの名前付き範囲（名前 → `Sheet!$X$n`）。"""
     names = {item.key: absolute(SHEET_CONFIG, item.cell) for item in CONFIG_ITEMS}
+    names[LANG_INDEX_NAME] = absolute(SHEET_LANGUAGE, LANG_INDEX_CELL)
     names.update({key: absolute(SHEET_INPUT, rng) for key, rng in INPUT_RANGES.items()})
     names.update({key: absolute(SHEET_AR, cell) for key, cell in AR_CELLS.items()})
     names["AR_XBARBAR"] = absolute(SHEET_AR, AR_XBARBAR_CELL)
@@ -420,14 +468,18 @@ LATEST_COLUMNS = (
 )
 LATEST_FIRST_ROW = 4
 LATEST_FLAG_COLUMN = "L"
+LATEST_OVERFLOW_NAME = "LATEST_OVERFLOW"
 LATEST_OVERFLOW_CELL = (
     "J2"  # R-23: 台帳の 1,000 行を超えた行の数（P1b が警告の文に使う）
 )
 LATEST_COUNT_LAST_ROW = 100000  # あふれの数を数える範囲の終わり
+LATEST_WARNING_CELL = "E2"  # R-23 の警告の文（J2 が 0 より大きいとき）
+LATEST_LAST_ROW = LATEST_FIRST_ROW + LEDGER_MAX_ROWS - 1  # 書式を当てる終わり
 
 
 def ledger_names() -> dict[str, str]:
     return {
         LEDGER_LANGUAGE_NAME: absolute(SHEET_CONFIG, LEDGER_LANGUAGE_CELL),
-        "LATEST_OVERFLOW": absolute(SHEET_LATEST, LATEST_OVERFLOW_CELL),
+        LATEST_OVERFLOW_NAME: absolute(SHEET_LATEST, LATEST_OVERFLOW_CELL),
+        LANG_INDEX_NAME: absolute(SHEET_LANGUAGE, LANG_INDEX_CELL),
     }

@@ -13,7 +13,7 @@
 
 from __future__ import annotations
 
-from . import spec
+from . import i18n, spec
 
 READY = "CALC_READY"
 
@@ -385,8 +385,253 @@ def ledger_formulas() -> dict[str, dict[str, str]]:
     for row in range(spec.LEDGER_FIRST_ROW, spec.LEDGER_LAST_ROW + 1):
         latest[f"{spec.LATEST_FLAG_COLUMN}{row}"] = _latest_flag(row)
     gid = spec.ledger_column("gauge_id")
-    count = f"Ledger!${gid}${spec.LEDGER_FIRST_ROW}:${gid}${spec.LATEST_COUNT_LAST_ROW}"
-    latest[spec.LATEST_OVERFLOW_CELL] = (
-        f"=MAX(0,COUNTA({count})-{spec.LEDGER_MAX_ROWS})"
+    count = (
+        f"Ledger!${gid}${spec.LEDGER_LAST_ROW + 1}:${gid}${spec.LATEST_COUNT_LAST_ROW}"
     )
+    # 見る窓（行 2〜1001）の下だけを数える。窓の中の空の行（手で消した値）に引きずられない
+    latest[spec.LATEST_OVERFLOW_CELL] = f"=COUNTA({count})"
     return {spec.SHEET_LATEST: latest}
+
+
+# --- 見える式（P1b）: ラベル・図の線・報告の見える所・言語の番号。計算の名前は増やさない ---
+# 文はどれも `lang` を引く式（i18n.expression）。ここの式は値の照合（test_view_formulas）と
+# 数式の golden が守る。文を返す式（SUBSTITUTE・INDEX(lang…)）の値は P2 が Google の上で読む。
+
+
+def _say(key: str) -> str:
+    return i18n.expression(key)
+
+
+def _fill(template: str, **parts: str) -> str:
+    """`{k}` のような差し込みを含む式の雛形に、式を入れる（`str.format` は波かっこと当たる）。"""
+    for key, value in parts.items():
+        template = template.replace(f"<{key}>", value)
+    return template
+
+
+def language_index(language_name: str) -> str:
+    """`lang!H2`: 言語のキーの番号（1 ja・2 en・3 th。知らないキーなら 1）。"""
+    codes = spec.absolute(spec.SHEET_LANGUAGE, spec.LANG_CODE_RANGE)
+    match = f"MATCH({language_name},{codes},0)"
+    return f"=IF(ISNA({match}),1,{match})"
+
+
+def appraiser_label(appraiser: int, kind: str, trial: int = 0) -> str:
+    """Input・AR・ANOVA の A 列のラベル。名前が空なら A・B・C を出す。
+
+    kind: "trial"（回の行）・"mean"・"range"・"name"（名前だけ）。
+    """
+    letter = spec.APPRAISERS[appraiser]
+    who = f'IF(CFG_NAME_{letter}="","{letter}",CFG_NAME_{letter})'
+    head = f'={_say("input.appraiser")}&" "&{who}'
+    if kind == "name":
+        return head
+    if kind == "trial":
+        return f'{head}&" · "&{_say("input.trial")}&" {trial + 1}"'
+    return f'{head}&" · "&{_say("input." + kind)}'
+
+
+def _ar_lines() -> dict[str, str]:
+    """AR の図の線（行 55〜58）。使う部品の列だけに値を置く（図 2・3 のデータ）。"""
+    sources = {
+        "UCL_R": "AR_UCL_R",
+        "XBARBAR": "AR_XBARBAR",
+        "XBAR_UCL": "AR_XBAR_UCL",
+        "XBAR_LCL": "AR_XBAR_LCL",
+    }
+    cells: dict[str, str] = {}
+    for key in spec.AR_LINES:
+        row = spec.ar_line_row(key)
+        for part, col in enumerate(spec.PART_COLUMNS, start=1):
+            cells[f"{col}{row}"] = _gate(f'IF({part}<=CFG_PARTS,{sources[key]},"")')
+    return cells
+
+
+# 成分ごとの σ の名前（AR 法・ANOVA 法）。AR 法に交互作用は無い。
+_SIGMA = {
+    "EV": ("AR_EV", "AN_EV"),
+    "AV": ("AR_AV", "AN_AV"),
+    "INT": (None, "AN_INT"),
+    "GRR": ("AR_GRR", "AN_GRR"),
+    "PV": ("AR_PV", "AN_PV"),
+}
+
+
+def _chosen(ar: str | None, anova: str) -> str:
+    return f'IF(CFG_METHOD="{spec.METHOD_AR}",{ar or chr(34) * 2},{anova})'
+
+
+def _tol(sigma: str) -> str:
+    return f"100*CFG_SPREAD*{sigma}/CALC_TOLERANCE"
+
+
+def _report_components() -> dict[str, str]:
+    """Report の成分の表（行 15〜19）: AR %TV・ANOVA %TV・選んだ方式の %寄与・%TV・%公差。"""
+    col = spec.REPORT_COMPONENT_COLUMNS
+    cells: dict[str, str] = {}
+    for offset, component in enumerate(spec.REPORT_COMPONENTS):
+        row = spec.REPORT_COMPONENT_FIRST_ROW + offset
+        ar, anova = _SIGMA[component]
+        if ar:
+            cells[f"{col['ar_pct']}{row}"] = f"={ar}_PCT"
+        cells[f"{col['anova_pct']}{row}"] = f"={anova}_PCT"
+        ar_contrib = f"100*{ar}^2/AR_TV^2" if ar else None
+        cells[f"{col['contrib']}{row}"] = _gate(
+            f'IF(R_ZERO,"",{_chosen(ar_contrib, f"AN_CONTRIB_{component}")})'
+        )
+        cells[f"{col['pct']}{row}"] = "=" + _chosen(
+            f"{ar}_PCT" if ar else None, f"{anova}_PCT"
+        )
+        cells[f"{col['tol_pct']}{row}"] = _gate(
+            f'IF(OR(R_ZERO,CALC_TOLERANCE=""),"",'
+            f"{_chosen(_tol(ar) if ar else None, _tol(anova))})"
+        )
+    row = spec.REPORT_EXTRA_ROWS
+    cells[f"B{row['ndc']}"] = "=AR_NDC"
+    cells[f"C{row['ndc']}"] = "=AN_NDC"
+    cells[f"{col['pct']}{row['ndc']}"] = "=R_NDC"
+    cells[f"B{row['grr_tol']}"] = "=AR_GRR_TOL_PCT"
+    cells[f"C{row['grr_tol']}"] = "=AN_GRR_TOL_PCT"
+    cells[f"C{row['f']}"] = "=AN_F"
+    cells[f"C{row['p']}"] = "=AN_P"
+    cells[f"C{row['pooled']}"] = _fill(
+        '=IF(AN_POOLED="","",IF(AN_POOLED,<yes>,<no>))',
+        yes=_say("report.yes"),
+        no=_say("report.no"),
+    )
+    return cells
+
+
+def _report_view() -> dict[str, str]:
+    """Report の上の段（調査・判定・注意）と図の題。"""
+    verdict = _fill(
+        '=IF(R_VERDICT="<P>",<p>,IF(R_VERDICT="<C>",<c>,IF(R_VERDICT="<F>",<f>,<n>)))',
+        P=spec.VERDICT_PASS,
+        C=spec.VERDICT_COND,
+        F=spec.VERDICT_FAIL,
+        p=_say("verdict.PASS"),
+        c=_say("verdict.COND"),
+        f=_say("verdict.FAIL"),
+        n=_say("verdict.NA"),
+    )
+    reason = _fill(
+        '=IF(R_REASON="<CONFIG>",<config>,IF(R_REASON="<INCOMPLETE>",SUBSTITUTE(<incomplete>,"{k}",R_MISSING),'
+        'IF(R_REASON="<ZERO>",<zero>,IF(R_REASON="<NO_TOL>",<no_tol>,'
+        'IF(AND(R_VERDICT="<COND>",R_METRIC<=CFG_LIMIT_OK),<ndc>,"")))))',
+        CONFIG=spec.REASON_CONFIG,
+        INCOMPLETE=spec.REASON_INCOMPLETE,
+        ZERO=spec.REASON_ZERO,
+        NO_TOL=spec.REASON_NO_TOL,
+        COND=spec.VERDICT_COND,
+        config=_say("reason.CONFIG"),
+        incomplete=_say("reason.INCOMPLETE"),
+        zero=_say("reason.ZERO"),
+        no_tol=_say("reason.NO_TOL"),
+        ndc=_say("reason.NDC"),
+    )
+    cells = {
+        "B5": "=CFG_GAUGE_ID",
+        "C5": "=CFG_GAUGE_NAME",
+        "H5": "=CFG_STUDY_DATE",
+        "K5": "=CFG_PERFORMED_BY",
+        "B6": "=CFG_CHAR",
+        "E6": "=CFG_UNIT",
+        "H6": "=CFG_LSL",
+        "I6": "=CFG_USL",
+        "K6": "=CALC_TOLERANCE",
+        "B7": '=CFG_APPRAISERS&" × "&CFG_PARTS&" × "&CFG_TRIALS',
+        "E7": "=CFG_METHOD",
+        "H7": "=CFG_BASIS",
+        "K7": "=R_DUE_DATE",
+        spec.REPORT_VERDICT_CELL: verdict,
+        spec.REPORT_REASON_CELL: reason,
+        "B11": "=R_METRIC",
+        "E11": "=R_NDC",
+        "H11": '=CFG_LIMIT_OK&" / "&CFG_LIMIT_NG',
+        "K11": "=CFG_NDC_MIN",
+    }
+    r_out, spec_row, resolution = spec.REPORT_NOTE_ROWS
+    cells[f"A{r_out}"] = _fill(
+        '=IF(N(R_R_OUT)>0,SUBSTITUTE(<text>,"{k}",R_R_OUT),"")',
+        text=_say("note.r_out"),
+    )
+    cells[f"A{spec_row}"] = f'=IF(R_SPEC_WARNING,{_say("note.spec")},"")'
+    cells[f"A{resolution}"] = f'=IF(R_RESOLUTION_NOTE,{_say("note.resolution")},"")'
+    for key, anchor in spec.REPORT_CHART_ANCHORS.items():
+        cells[chart_title_cell(anchor)] = i18n.cell(f"chart.{key}")
+    return cells
+
+
+def chart_title_cell(anchor: str) -> str:
+    """図の題のセル（図の左上の 1 つ上）。"""
+    letters = "".join(ch for ch in anchor if ch.isalpha())
+    return f"{letters}{int(anchor[len(letters) :]) - 1}"
+
+
+def study_view_formulas() -> dict[str, dict[str, str]]:
+    """調査ファイルの見える式（ラベルを除く）。シート名 → 番地 → 数式。"""
+    report = {**_report_view(), **_report_components()}
+    return {
+        spec.SHEET_AR: _ar_lines(),
+        spec.SHEET_REPORT: report,
+        spec.SHEET_LANGUAGE: {spec.LANG_INDEX_CELL: language_index("CFG_LANG")},
+    }
+
+
+def ledger_view_formulas() -> dict[str, dict[str, str]]:
+    """台帳の見える式（Latest の R-23 の警告と、言語の番号）。"""
+    warning = _fill(
+        '=IF(<n>>0,SUBSTITUTE(<text>,"{k}",<n>),"")',
+        n=spec.LATEST_OVERFLOW_NAME,
+        text=_say("latest.overflow"),
+    )
+    return {
+        spec.SHEET_LATEST: {spec.LATEST_WARNING_CELL: warning},
+        spec.SHEET_LANGUAGE: {
+            spec.LANG_INDEX_CELL: language_index(spec.LEDGER_LANGUAGE_NAME)
+        },
+    }
+
+
+def input_rules() -> list[tuple[str, str, str]]:
+    """Input の条件付き書式（範囲, 式, 書式の名前）。先に並べたものが勝つ。
+
+    "over": 範囲 R が UCL_R を超えたセル（赤。spec §5.3）。
+    "unused": a・r・n の外のセル（灰色。spec §5.2）。名前付き範囲を式で読む。
+    """
+    first, last = spec.PART_COLUMNS[0], spec.PART_COLUMNS[-1]
+    total = spec.INPUT_TOTAL_COLUMN
+    # B（2 列目）→ 部品 1。部品の列は 1 文字
+    part_of = f"COLUMN()-{ord(first) - ord('A')}"
+    rules: list[tuple[str, str, str]] = []
+    for i in range(spec.MAX_APPRAISERS):
+        row = spec.input_range_row(i)
+        rules.append(
+            (
+                f"{first}{row}:{last}{row}",
+                f"AND(ISNUMBER({first}{row}),ISNUMBER(AR_UCL_R),{first}{row}>AR_UCL_R)",
+                "over",
+            )
+        )
+    for i in range(spec.MAX_APPRAISERS):
+        top = spec.input_trial_row(i, 0)
+        bottom = spec.input_trial_row(i, spec.MAX_TRIALS - 1)
+        rules.append(
+            (
+                f"A{top}:{last}{bottom}",
+                f"OR({i + 1}>CFG_APPRAISERS,ROW()-{top - 1}>CFG_TRIALS,"
+                f"AND(COLUMN()>1,{part_of}>CFG_PARTS))",
+                "unused",
+            )
+        )
+        rules.append(
+            (
+                f"A{spec.input_mean_row(i)}:{total}{spec.input_range_row(i)}",
+                f"OR({i + 1}>CFG_APPRAISERS,"
+                f"AND(COLUMN()>1,COLUMN()<{len(spec.PART_COLUMNS) + 2},{part_of}>CFG_PARTS))",
+                "unused",
+            )
+        )
+    for row in (spec.ROW_HEADER, spec.INPUT_PART_MEAN_ROW):
+        rules.append((f"{first}{row}:{last}{row}", f"{part_of}>CFG_PARTS", "unused"))
+    return rules

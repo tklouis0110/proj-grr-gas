@@ -275,6 +275,19 @@ def _rounddown(v, digits):
     return math.trunc(x * scale) / scale
 
 
+def _text_of(v: object) -> str:
+    """Google が数を文字にするときの形（整数の値は小数点を付けない）。"""
+    if isinstance(v, bool):
+        return "TRUE" if v else "FALSE"
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return "" if v is None else str(v)
+
+
+def _substitute(text, old, new):
+    return _text_of(text).replace(_text_of(old), _text_of(new))
+
+
 _FUNCTIONS = {
     "AND": lambda *a: all(_num(v) != 0 for v in _flat(a)),
     "OR": lambda *a: any(_num(v) != 0 for v in _flat(a)),
@@ -298,6 +311,7 @@ _FUNCTIONS = {
     "EXACT": _exact,
     "FDIST": _fdist_fn,
     "SUMPRODUCT": _sumproduct,
+    "SUBSTITUTE": _substitute,
 }
 
 
