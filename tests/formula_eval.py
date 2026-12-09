@@ -281,6 +281,7 @@ _FUNCTIONS = {
     "NOT": lambda v: _num(v) == 0,
     "ISNUMBER": _isnumber,
     "COUNT": lambda *a: float(len(_numbers(a))),
+    "COUNTA": lambda *a: float(sum(1 for v in _flat(a) if v is not None)),
     "AVERAGE": _average,
     "MAX": lambda *a: max(_numbers(a), default=0.0),
     "MIN": lambda *a: min(_numbers(a), default=0.0),

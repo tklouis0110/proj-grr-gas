@@ -243,6 +243,21 @@ def _with_config(eid: str, **cells: object) -> Book:
         ("E01", "CFG_BASIS", None),
         ("E01", "CFG_PARTS", 11),
         ("E01", "CFG_TRIALS", 2.5),
+        ("E01", "CFG_APPRAISERS", 1),
+        ("E01", "CFG_APPRAISERS", 4),
+        ("E01", "CFG_PARTS", 4),
+        ("E01", "CFG_TRIALS", 1),
+        ("E09a", "CFG_ALPHA", None),  # 設定の不備は入力の不足より先（§5.4 の 0）
+        ("E13", "CFG_SPREAD", 0),
+        ("E13", "CFG_SPREAD", -6),
+        ("E01", "CFG_ALPHA", 7),
+        ("E10c", "CFG_NDC_MIN", 0),
+        ("E01", "CFG_NDC_MIN", 4.5),
+        ("E01", "CFG_LIMIT_OK", 50),  # OK が NG より大きい
+        ("E01", "CFG_LIMIT_NG", 150),
+        ("E01", "CFG_LIMIT_OK", -1),
+        ("E01", "CFG_METHOD", "anova"),  # リストの値は大文字と小文字まで同じもの
+        ("E01", "CFG_BASIS", "tv"),
     ],
 )
 def test_broken_settings_give_na_config(eid, key, value):
@@ -314,3 +329,59 @@ def test_evaluator_raises_on_a_cycle():
     book = Book({"S": {"A1": "=A2", "A2": "=A1+1"}}, {})
     with pytest.raises(FormulaError):
         book.value("S", "A1")
+
+
+def test_pooling_at_alpha_exactly_pools():
+    """p ≥ α でプールする（§5.4）。α に p そのものを入れる（R-22 と同じ作り）。"""
+    book = _with_config("E05", CFG_ALPHA="=AN_P")
+    assert book.name("AN_POOLED") is True
+    assert _with_config("E05", CFG_ALPHA="=AN_P*1.000001").name("AN_POOLED") is False
+
+
+@pytest.mark.parametrize("rows", [999, 1000, 1003])
+def test_latest_counts_ledger_rows_beyond_the_limit(rows):
+    """R-23: Latest が見るのは台帳の 1,000 行まで。超えた数を出す（P1b が警告に使う）。"""
+    col = spec.ledger_column("gauge_id")
+    ledger = {f"{col}{spec.LEDGER_FIRST_ROW + i}": f"G-{i}" for i in range(rows)}
+    latest = formulas.ledger_formulas()[spec.SHEET_LATEST]
+    book = Book(
+        {spec.SHEET_LEDGER: ledger, spec.SHEET_LATEST: latest}, spec.ledger_names()
+    )
+    assert book.name("LATEST_OVERFLOW") == float(max(0, rows - spec.LEDGER_MAX_ROWS))
+
+
+def test_coarse_gauge_is_always_zero():
+    """R-18・R-20: 全測定者・全回が同じ小数を読む粗い計測器は、形と桁と方式によらず NA（ZERO）。"""
+    import random
+
+    rng = random.Random(20261209)
+    base = {e["id"]: e for e in EXAMPLES}["E01"]
+    for _ in range(40):
+        a, n, r = rng.choice((2, 3)), rng.randint(5, 10), rng.choice((2, 3))
+        digits, offset = (
+            rng.choice((1, 2, 3, 4)),
+            rng.choice((0.0, 1.0, 123.4, 98765.4)),
+        )
+        parts = [round(offset + rng.uniform(-5, 5), digits) for _ in range(10)]
+        values = {k: [list(parts) for _ in range(3)] for k in "ABC"}
+        for method in ("ANOVA", "AR"):
+            example = {
+                "id": "fuzz",
+                "config": {
+                    **base["config"],
+                    "appraisers": a,
+                    "parts": n,
+                    "trials": r,
+                    "method": method,
+                },
+                "values": values,
+            }
+            book = book_for(example)
+            assert book.name("R_REASON") == spec.REASON_ZERO, (
+                a,
+                n,
+                r,
+                digits,
+                offset,
+                method,
+            )

@@ -134,7 +134,7 @@ def _ar_summary() -> dict[str, str]:
         "AR_AV_PCT": pct("AR_AV"),
         "AR_GRR_PCT": pct("AR_GRR"),
         "AR_PV_PCT": pct("AR_PV"),
-        "AR_NDC": _gate('IF(AR_ZERO,"",ROUNDDOWN(1.41*AR_PV/AR_GRR,0))'),
+        "AR_NDC": _gate(f'IF(AR_ZERO,"",ROUNDDOWN({spec.NDC_FACTOR}*AR_PV/AR_GRR,0))'),
         "AR_GRR_TOL_PCT": _gate(
             'IF(OR(AR_ZERO,CALC_TOLERANCE=""),"",100*CFG_SPREAD*AR_GRR/CALC_TOLERANCE)'
         ),
@@ -230,7 +230,7 @@ def _anova_summary() -> dict[str, str]:
         "AN_CONTRIB_INT": contrib("AN_INT"),
         "AN_CONTRIB_GRR": contrib("AN_GRR"),
         "AN_CONTRIB_PV": contrib("AN_PV"),
-        "AN_NDC": _gate('IF(AN_ZERO,"",ROUNDDOWN(1.41*AN_PV/AN_GRR,0))'),
+        "AN_NDC": _gate(f'IF(AN_ZERO,"",ROUNDDOWN({spec.NDC_FACTOR}*AN_PV/AN_GRR,0))'),
         "AN_GRR_TOL_PCT": _gate(
             'IF(OR(AN_ZERO,CALC_TOLERANCE=""),"",100*CFG_SPREAD*AN_GRR/CALC_TOLERANCE)'
         ),
@@ -242,12 +242,31 @@ def _anova_summary() -> dict[str, str]:
 # --- Report（判定。spec §5.4 の 1〜6）---
 
 
+def _setting_ok(item: spec.ConfigItem) -> str:
+    """1 つの設定が、リストの値（文字は大文字小文字まで同じ）か、範囲内の数であること。"""
+    key = item.key
+    if item.choices:
+        same = (
+            f'EXACT({key},"{c}")' if isinstance(c, str) else f"{key}={c}"
+            for c in item.choices
+        )
+        if isinstance(item.choices[0], str):
+            return f"OR({','.join(same)})"
+        return f"AND(ISNUMBER({key}),OR({','.join(same)}))"
+    parts = [f"ISNUMBER({key})"]
+    if item.kind == spec.KIND_INT:
+        parts.append(f"{key}=INT({key})")
+    if item.minimum is not None:
+        parts.append(f"{key}>={item.minimum}")
+    if item.maximum is not None:
+        parts.append(f"{key}<={item.maximum}")
+    return f"AND({','.join(parts)})"
+
+
 def _settings_ok() -> str:
-    """R-24: a・n・r が範囲内で、判定に使う設定が数・リストの値であること。"""
-    numbers = ",".join(f"ISNUMBER({key})" for key in spec.JUDGE_NUMBER_SETTINGS)
-    method = f'OR(CFG_METHOD="{spec.METHOD_ANOVA}",CFG_METHOD="{spec.METHOD_AR}")'
-    basis = f'OR(CFG_BASIS="{spec.BASIS_TV}",CFG_BASIS="{spec.BASIS_TOL}")'
-    return f"AND(AR_VALID,{numbers},{method},{basis})"
+    """R-24: a・n・r が範囲内で、判定に使う設定がリストの値か範囲内の数で、OK の線 ≤ NG の線。"""
+    each = ",".join(_setting_ok(spec.CONFIG[key]) for key in spec.JUDGE_SETTINGS)
+    return f"AND(AR_VALID,{each},CFG_LIMIT_OK<=CFG_LIMIT_NG)"
 
 
 def _report() -> dict[str, str]:
@@ -282,7 +301,7 @@ def _report() -> dict[str, str]:
         ),
         "R_SPEC_WARNING": "=IF(AND(ISNUMBER(CFG_LSL),ISNUMBER(CFG_USL)),CFG_USL<=CFG_LSL,FALSE)",
         "R_RESOLUTION_NOTE": "=IF(AND(ISNUMBER(CFG_RESOLUTION),ISNUMBER(CALC_TOLERANCE)),CFG_RESOLUTION>CALC_TOLERANCE/10,FALSE)",
-        "R_ZERO": _gate(chosen("AR_ZERO", "AN_ZERO")[1:]),
+        "R_ZERO": _gate(f'IF(CFG_METHOD="{spec.METHOD_AR}",AR_ZERO,AN_ZERO)'),
     }
     assert tuple(by_name) == spec.REPORT_VALUES
     return {spec.REPORT_CELLS[name]: formula for name, formula in by_name.items()}
@@ -363,4 +382,8 @@ def ledger_formulas() -> dict[str, dict[str, str]]:
         latest[f"{col}{spec.LATEST_FIRST_ROW}"] = _latest_column(key)
     for row in range(spec.LEDGER_FIRST_ROW, spec.LEDGER_LAST_ROW + 1):
         latest[f"{spec.LATEST_FLAG_COLUMN}{row}"] = _latest_flag(row)
+    count = f"Ledger!${spec.ledger_column('gauge_id')}${spec.LEDGER_FIRST_ROW}:${spec.ledger_column('gauge_id')}${spec.LATEST_COUNT_LAST_ROW}"
+    latest[spec.LATEST_OVERFLOW_CELL] = (
+        f"=MAX(0,COUNTA({count})-{spec.LEDGER_MAX_ROWS})"
+    )
     return {spec.SHEET_LATEST: latest}

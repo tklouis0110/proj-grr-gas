@@ -9,7 +9,7 @@ import pytest
 from src import formulas, spec
 
 GOOGLE_FUNCTIONS = {
-    "ABS", "AND", "ARRAYFORMULA", "AVERAGE", "COUNT", "DEVSQ", "EDATE", "EXACT", "FDIST",
+    "ABS", "AND", "ARRAYFORMULA", "AVERAGE", "COUNT", "COUNTA", "DEVSQ", "EDATE", "EXACT", "FDIST",
     "FILTER", "IF", "INDEX", "INT", "ISNUMBER", "MATCH", "MAX", "MIN", "N", "NOT", "OR",
     "ROUNDDOWN", "SORT", "SQRT", "SUM", "SUMPRODUCT",
 }  # fmt: skip

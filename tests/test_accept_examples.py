@@ -105,6 +105,30 @@ def test_examples_hit_their_target():
     )  # AR の GRR だけ 0
     assert e["E10d"]["selected"]["ndc"] == EXAMPLES["E10d"]["config"]["ndc_min"]
     assert e["E10d"]["verdict"] == "PASS"  # ndc = 下限ちょうどは下げない
+    assert (e["E16"]["verdict"], e["E16"]["verdict_reason"]) == (
+        "NA",
+        "ZERO",
+    )  # ZERO は NO_TOL より先
+    for no_tol in ("E17", "E18"):
+        assert (e[no_tol]["verdict"], e[no_tol]["verdict_reason"]) == ("NA", "NO_TOL")
+    assert e["E19"]["verdict"] == "PASS" and e["E20"]["verdict"] == "FAIL"  # 分母 TOL
+    assert e["E21"]["verdict"] == "PASS"  # AR 方式
+    assert (
+        e["E22"]["selected"]["ndc"] < 5 and e["E22"]["verdict"] == "COND"
+    )  # AR の ndc の格下げ
+    assert (
+        min(v for row in EXAMPLES["E23"]["values"]["A"] for v in row if v is not None)
+        < 0
+    )
     verdicts = {x["verdict"] for x in e.values()}
     assert verdicts == {"PASS", "COND", "FAIL", "NA"}
     assert e["E14"]["verdict"] == "FAIL"
+
+
+def test_main_writes_every_example(tmp_path):
+    out = tmp_path / "expected.json"
+    fixture = Path(__file__).with_name("fixtures") / "grr_examples.json"
+    assert accept_examples.main([str(fixture), str(out)]) == 0
+    written = json.loads(out.read_text("utf-8"))
+    assert len(written) == len(EXAMPLES)
+    assert accept_examples.main([str(fixture)]) != 0

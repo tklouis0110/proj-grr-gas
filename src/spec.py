@@ -53,7 +53,9 @@ REASON_CONFIG = (
     "CONFIG"  # R-24: a・n・r が範囲外か、判定に使う設定が数・リストの値でない
 )
 REASONS = (REASON_CONFIG, REASON_INCOMPLETE, REASON_ZERO, REASON_NO_TOL)
-JUDGE_NUMBER_SETTINGS = (
+JUDGE_SETTINGS = (  # R-24: 判定に使う設定（範囲・リストは CONFIG_ITEMS から）
+    "CFG_METHOD",
+    "CFG_BASIS",
     "CFG_LIMIT_OK",
     "CFG_LIMIT_NG",
     "CFG_NDC_MIN",
@@ -66,6 +68,7 @@ APPRAISERS = ("A", "B", "C")
 MIN_APPRAISERS, MAX_APPRAISERS = 2, 3
 MIN_PARTS, MAX_PARTS = 5, 10
 MIN_TRIALS, MAX_TRIALS = 2, 3
+NDC_FACTOR = "1.41"  # spec §5.3: ndc = 1.41 × PV / GRR
 ZERO_RATIO = "1E-7"  # R-20: 尺度に対する「0」の幅（数式に入れる文字列）
 
 # --- 共通の行（どのシートも 1 行目にアイブロウ、2 行目に見出し、3 行目に表の見出し）---
@@ -417,7 +420,14 @@ LATEST_COLUMNS = (
 )
 LATEST_FIRST_ROW = 4
 LATEST_FLAG_COLUMN = "L"
+LATEST_OVERFLOW_CELL = (
+    "J2"  # R-23: 台帳の 1,000 行を超えた行の数（P1b が警告の文に使う）
+)
+LATEST_COUNT_LAST_ROW = 100000  # あふれの数を数える範囲の終わり
 
 
 def ledger_names() -> dict[str, str]:
-    return {LEDGER_LANGUAGE_NAME: absolute(SHEET_CONFIG, LEDGER_LANGUAGE_CELL)}
+    return {
+        LEDGER_LANGUAGE_NAME: absolute(SHEET_CONFIG, LEDGER_LANGUAGE_CELL),
+        "LATEST_OVERFLOW": absolute(SHEET_LATEST, LATEST_OVERFLOW_CELL),
+    }

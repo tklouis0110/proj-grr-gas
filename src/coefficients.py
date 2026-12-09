@@ -6,6 +6,8 @@ K1 は回の数 r、K2 は測定者の数 a、K3 は部品の数 n、D4・A2 は
 
 from __future__ import annotations
 
+from . import spec
+
 SOURCE = (
     "AIAG MSA 4th ed. (2010), Average and Range method; D4/A2: control chart constants"
 )
@@ -34,5 +36,6 @@ def table_rows() -> list[
 ]:
     """Coef シートの行（m, K1, K2, K3, D4, A2。表に無い所は None）。m = 2〜10。"""
     return [
-        (m, K1.get(m), K2.get(m), K3.get(m), D4.get(m), A2.get(m)) for m in range(2, 11)
+        (m, K1.get(m), K2.get(m), K3.get(m), D4.get(m), A2.get(m))
+        for m in spec.COEF_M_VALUES
     ]
