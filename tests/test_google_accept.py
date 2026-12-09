@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from src import spec
@@ -145,3 +147,74 @@ def test_after_book_writes_rows_in_ledger_column_order(books):
     assert all(v is not None for row in after.writes for v in row)
     ws = after.workbook[spec.SHEET_LEDGER]
     assert ws[f"C{spec.LEDGER_FIRST_ROW}"].value is None  # 台帳は空で上げる
+
+
+def test_book_count_constant_matches(books):
+    assert len(books) == google_accept.BOOK_COUNT
+
+
+def test_ledger_names_follow_the_fixups(books, monkeypatch):
+    """後直しの要求を変えると台帳の冊の名前が変わり、調査の冊は変わらない。"""
+    monkeypatch.setattr(google_accept.fixups, "LEDGER_ROW_COUNT", 3001)
+    again = {b.name.rsplit("-", 1)[0]: b.name for b in google_accept.books()}
+    for book in books:
+        stem = book.name.rsplit("-", 1)[0]
+        assert (again[stem] != book.name) == stem.startswith("latest"), stem
+
+
+def _readbacks_in(tmp_path, monkeypatch, books, edit=None):
+    monkeypatch.setattr(google_accept, "READBACKS", tmp_path)
+    for book in books:
+        bad = ",".join(book.expect_bad) if book.expect_bad else ""
+        count = len(book.expect_bad) if book.expect_bad else 0
+        text = f"book={book.name}¦n={len(book.checks)}¦bad={count}¦first={bad}"
+        (tmp_path / f"{book.name}.readback.txt").write_text(
+            f"ID\n{text}\n", encoding="utf-8"
+        )
+    if edit:
+        edit(tmp_path / f"{books[0].name}.readback.txt")
+    monkeypatch.setattr(google_accept, "books", lambda: books)
+    return google_accept.check()
+
+
+def test_check_passes_on_clean_readbacks(tmp_path, monkeypatch, books):
+    assert _readbacks_in(tmp_path, monkeypatch, books) == (0, [])
+
+
+def test_check_reports_a_missing_readback_with_code_3(tmp_path, monkeypatch, books):
+    code, lines = _readbacks_in(tmp_path, monkeypatch, books, lambda p: p.unlink())
+    assert code == 3 and lines == [f"読み戻しが無い: {books[0].name}"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "ID\nbook=X¦n=79¦bad=1¦first=ar.ev\n",  # 別のブック・食い違い
+        "book=only-one-line\n",  # 1 行だけ
+        "ID\nbook=X n=79\n",  # A1 の形が違う
+        "ID\nbook=X¦n=many¦bad=0¦first=\n",  # 数でない
+    ],
+)
+def test_check_reports_bad_readbacks_with_code_1(tmp_path, monkeypatch, books, body):
+    def edit(path):
+        path.write_text(body, encoding="utf-8")
+
+    code, lines = _readbacks_in(tmp_path, monkeypatch, books, edit)
+    assert code == 1 and len(lines) >= 1 and lines[0].startswith(books[0].name)
+
+
+def test_cli_values_gives_the_after_rows(books, capsys):
+    after = next(b for b in books if b.writes)
+    assert google_accept.main(["values", after.name]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["range"] == "Ledger!A2:AA4"
+    assert out["values"] == after.writes
+    assert google_accept.main(["values", books[0].name]) == 2
+
+
+def test_cli_requests_gives_the_ledger_requests(capsys):
+    assert google_accept.main(["requests", "Ledger=11", "Latest=22"]) == 0
+    got = json.loads(capsys.readouterr().out)
+    assert got == google_accept.fixups.ledger_requests(
+        {spec.SHEET_LEDGER: 11, spec.SHEET_LATEST: 22}
+    )

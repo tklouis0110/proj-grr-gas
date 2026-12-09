@@ -64,7 +64,10 @@ def test_ledger_requests_write_the_latest_formulas_unchanged():
         "columnIndex": 0,
     }
     got = [v["userEnteredValue"]["formulaValue"] for v in heads["rows"][0]["values"]]
-    want = [cells[f"{chr(ord('A') + i)}{spec.LATEST_FIRST_ROW}"] for i in range(8)]
+    want = [
+        cells[f"{chr(ord('A') + i)}{spec.LATEST_FIRST_ROW}"]
+        for i in range(len(spec.LATEST_COLUMNS))
+    ]
     assert got == want
     overflow = _one("updateCells", 1)
     assert (
@@ -75,7 +78,9 @@ def test_ledger_requests_write_the_latest_formulas_unchanged():
 
 
 def test_flag_formula_copied_down_gives_every_row():
-    """repeatCell は相対の参照（Ledger!C2 など）を行ごとにずらす。写した結果が P1 の式と同じ。"""
+    """Google の repeatCell の動きをまねて照らす（本当の確かめは Google の上の latest の受入）。
+
+    repeatCell は相対の参照（Ledger!C2 など）を行ごとにずらす。写した結果が P1 の式と同じ。"""
     cells = formulas.ledger_formulas()[spec.SHEET_LATEST]
     flag = _one("repeatCell")
     rng = flag["range"]

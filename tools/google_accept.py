@@ -49,6 +49,7 @@ OUT = REPO / "out" / "accept"
 READBACKS = REPO / "tests" / "fixtures" / "google_readback"
 ACCEPT_SHEET = "_accept"
 PAIR = "¦"
+BOOK_COUNT = 38  # 例 32・E01 の en と th・感度の版・台帳の 3 冊
 FIRST_CHECK_ROW = 5
 LAST_CHECK_ROW = 400
 REL_TOL = 1e-9  # spec §5.6
@@ -340,9 +341,8 @@ def _ok_formula(row: int, want: object) -> str:
 def add_accept_sheet(wb, name: str, checks: list[Check]) -> None:
     assert len(checks) <= LAST_CHECK_ROW - FIRST_CHECK_ROW + 1, len(checks)
     ws = wb.create_sheet(ACCEPT_SHEET)
-    rng = f"{FIRST_CHECK_ROW}:{LAST_CHECK_ROW}"
-    first, last = rng.split(":")
-    labels, oks = f"A{first}:A{last}", f"D{first}:D{last}"
+    labels = f"A{FIRST_CHECK_ROW}:A{LAST_CHECK_ROW}"
+    oks = f"D{FIRST_CHECK_ROW}:D{LAST_CHECK_ROW}"
     ws["A1"] = (
         f'="book={name}{PAIR}n="&COUNTA({labels})&"{PAIR}bad="&(COUNTA({labels})-COUNTIF({oks},TRUE))'
         f'&"{PAIR}first="&IFNA(TEXTJOIN(",",TRUE,FILTER({labels},{oks}<>TRUE)),"")'
@@ -371,15 +371,27 @@ def fingerprint(wb) -> str:
     return digest.hexdigest()[:10]
 
 
+# 名前の指紋に入れる後直しの要求の正規形（シートの ID は固定の値）
+CANONICAL_IDS = {spec.SHEET_LEDGER: 0, spec.SHEET_LATEST: 1}
+
+
 def book_name(
-    stem: str, wb, checks: list[Check], writes: list[list] | None = None
+    stem: str,
+    wb,
+    checks: list[Check],
+    writes: list[list] | None = None,
+    ledger: bool = False,
 ) -> str:
     """名前 = 生成器のブックの中身と、読むセル・期待値・幅・合否の式・後から書く値の指紋。
 
-    期待値や合否の式を直したら名前が変わり、古い読み戻しは使われない。`_accept` を足す前に
-    決める（名前を A1 に入れるため）。
+    台帳の冊（`ledger`）は、上げた後に送る後直しの要求（`fixups.ledger_requests`）も入れる。
+    期待値・合否の式・後直しを直したら名前が変わり、古い読み戻しは使われない。`_accept` を
+    足す前に決める（名前を A1 に入れるため）。表示形式は P2b で入れる（入れると全冊の名前が
+    変わるので、P2b の上げ直しにまとめる）。
     """
     digest = hashlib.sha256(fingerprint(wb).encode())
+    if ledger:
+        digest.update(json.dumps(fixups.ledger_requests(CANONICAL_IDS)).encode())
     for check in checks:
         layout = (
             check.label,
@@ -400,7 +412,7 @@ def _finish(
     expect_bad: tuple[str, ...] | None = None,
     writes: list[list] | None = None,
 ) -> AcceptBook:
-    name = book_name(stem, wb, checks, writes)
+    name = book_name(stem, wb, checks, writes, ledger=stem.startswith("latest"))
     add_accept_sheet(wb, name, checks)
     return AcceptBook(name, wb, checks, expect_bad, writes)
 
@@ -465,7 +477,15 @@ def judge(book: AcceptBook, text: str) -> list[str]:
 
 
 def _readback(name: str) -> Path:
+    """読み戻しのファイル: 1 行目にスプレッドシートの ID、2 行目に `_accept!A1` の文字列。
+
+    controller が Google から読んで手で写す。道具は本当に読んだかを確かめられない（名前と
+    判定の数が合わない写しは落とす）。ID は記録で、判定には使わない。
+    """
     return READBACKS / f"{name}.readback.txt"
+
+
+READBACK_LINES = 2  # ID と A1 の文字列
 
 
 def _sha256(path: Path) -> str:
@@ -491,7 +511,14 @@ def check() -> tuple[int, list[str]]:
         if not path.exists():
             missing.append(book.name)
             continue
-        problems += judge(book, path.read_text(encoding="utf-8").splitlines()[1])
+        lines = path.read_text(encoding="utf-8").splitlines()
+        if len(lines) != READBACK_LINES or PAIR not in lines[1]:
+            problems.append(f"{book.name}: 読み戻しの形が違う（{len(lines)} 行）")
+            continue
+        try:
+            problems += judge(book, lines[1])
+        except (AssertionError, ValueError) as error:
+            problems.append(f"{book.name}: 読み戻しが読めない（{error}）")
     if missing:
         return 3, [f"読み戻しが無い: {name}" for name in missing]
     return (1 if problems else 0), problems
@@ -509,7 +536,12 @@ def main(argv: list[str]) -> int:
         print(json.dumps(fixups.ledger_requests({k: int(v) for k, v in ids.items()})))
         return 0
     if len(argv) == 2 and argv[0] == "values":
-        book = next(b for b in books() if b.name == argv[1])
+        book = next((b for b in books() if b.name == argv[1] and b.writes), None)
+        if book is None:
+            print(
+                f"後から書く行を持つブックではない: {argv[1]}（build の一覧の latest_after の名前）"
+            )
+            return 2
         last = spec.LEDGER_FIRST_ROW + len(book.writes) - 1
         end = spec.ledger_column(spec.LEDGER_COLUMNS[-1])
         rng = f"{spec.SHEET_LEDGER}!A{spec.LEDGER_FIRST_ROW}:{end}{last}"
@@ -517,7 +549,7 @@ def main(argv: list[str]) -> int:
         return 0
     if argv == ["check"]:
         code, lines = check()
-        print("\n".join(lines) if lines else f"受入 {len(books())} 冊 すべて定義どおり")
+        print("\n".join(lines) if lines else f"受入 {BOOK_COUNT} 冊 すべて定義どおり")
         return code
     print(__doc__)
     return 2
