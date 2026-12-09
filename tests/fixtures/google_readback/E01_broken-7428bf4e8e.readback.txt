@@ -1,0 +1,2 @@
+17JAxC7OEoJIA1fIb0AoynMiwK1saz17Z0TT-cGfOhWg
+book=E01_broken-7428bf4e8e¦n=79¦bad=9¦first=ar.ev,ar.av,ar.grr,ar.tv,ar.ev_pct,ar.av_pct,ar.grr_pct,ar.pv_pct,ar.grr_tol_pct
