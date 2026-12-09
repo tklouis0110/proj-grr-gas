@@ -331,3 +331,12 @@ def test_input_validations_cover_the_whole_input_ranges_and_are_read_at_both_cor
         "ONE_OF_LIST",
         ["ANOVA", "AR"],
     ]
+
+
+def test_style_hex_reads_sent_and_google_colours_as_the_same_step():
+    for token in ("outk", "amber", "red", "gg1", "gg3", "text", "white"):
+        hex_color = fixups.styles.rgb(token)
+        assert fixups.style_hex(fixups.color_style(hex_color)) == hex_color.upper()
+    google = {"rgbColor": {"red": 0.87058824, "green": 0.96862745, "blue": 0.9098039}}
+    assert fixups.style_hex(google) == "DEF7E8"  # 232/255 を float32 で持つ
+    assert fixups.style_hex(None) is None

@@ -864,7 +864,10 @@ def style_hex(style: dict | None) -> str | None:
         return None
     rgb = style.get("rgbColor", {})
     return "".join(
-        f"{int(rgb.get(key, 0) * 255 + 1e-6):02X}" for key in ("red", "green", "blue")
+        # 送る値は段の真ん中 ±0.013、Google の値は段の下端を float32 で持つ（232/255 が
+        # 0.9098039 になり、255 倍は 231.99999）。+0.01 で両方とも同じ段に落ちる
+        f"{int(rgb.get(key, 0) * 255 + 0.01):02X}"
+        for key in ("red", "green", "blue")
     )
 
 
