@@ -1,7 +1,0 @@
-# コード repo 用 .gitattributes（new-project.mjs が配置する。project_template 自身の .gitattributes とは別物）
-# verify.sh は Mac・WSL2・Linux と、Windows では Git Bash で走る。core.autocrlf=true の Windows で clone すると
-# CRLF になり、bash が動かない（proj-gantt_pm・proj-erp_mono_repo が手で足していた行）。
-*.sh text eol=lf
-
-# PowerShell の入口（verify.ps1・Codex のターン上限 hook）は CRLF のままにする（project_template と同じ）
-*.ps1 text eol=crlf

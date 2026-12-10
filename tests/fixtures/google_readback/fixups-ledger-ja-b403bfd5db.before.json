@@ -1,0 +1,148 @@
+{
+ "charts": [],
+ "layout": {
+  "Latest": {
+   "hiddenColumns": [
+    "L"
+   ],
+   "rowHeights": {
+    "1": 19,
+    "2": 44,
+    "3": 66
+   }
+  },
+  "Ledger": {
+   "hiddenColumns": [],
+   "rowHeights": {
+    "1": 66
+   }
+  }
+ },
+ "locale": "ja_JP",
+ "numberFormats": {
+  "Latest!A4": null,
+  "Latest!B1003": null,
+  "Latest!C1003": null,
+  "Latest!C4": "yyyy-mm-dd",
+  "Latest!D1003": null,
+  "Latest!D4": null,
+  "Latest!E1003": null,
+  "Latest!E4": "0.0",
+  "Latest!F1003": null,
+  "Latest!F4": "0",
+  "Latest!G1003": null,
+  "Latest!G4": "yyyy-mm-dd",
+  "Latest!H1003": null,
+  "Latest!H4": null,
+  "Ledger!A1001": null,
+  "Ledger!A2": "yyyy-mm-dd hh:mm:ss",
+  "Ledger!A2001": null,
+  "Ledger!AA1001": null,
+  "Ledger!B1001": null,
+  "Ledger!B2": "yyyy-mm-dd",
+  "Ledger!C2": null,
+  "Ledger!C2001": null,
+  "Ledger!F1001": null,
+  "Ledger!I2": "0",
+  "Ledger!K1001": null,
+  "Ledger!L2": null,
+  "Ledger!M1001": null,
+  "Ledger!N2": "0.0",
+  "Ledger!Q1001": null,
+  "Ledger!R1001": null,
+  "Ledger!R2": "0",
+  "Ledger!S2": "0.0",
+  "Ledger!U1001": null,
+  "Ledger!V1001": null,
+  "Ledger!V2": null,
+  "Ledger!W1001": null,
+  "Ledger!W2": "0",
+  "Ledger!X1001": null,
+  "Ledger!X2": null,
+  "Ledger!Y1001": null,
+  "Ledger!Y2": "yyyy-mm-dd",
+  "Ledger!Y2001": null,
+  "Ledger!Z2": null
+ },
+ "sheets": {
+  "Config": {
+   "charts": 0,
+   "conditionalRules": [],
+   "hidden": false,
+   "rows": 1000,
+   "validations": {
+    "B4": [
+     true,
+     "ONE_OF_LIST",
+     [
+      "ja",
+      "en",
+      "th"
+     ]
+    ]
+   }
+  },
+  "Latest": {
+   "charts": 0,
+   "conditionalRules": [
+    [
+     "D4:D1003",
+     "=$D4=\"PASS\"",
+     "DEF7E8",
+     "262626",
+     true
+    ],
+    [
+     "D4:D1003",
+     "=$D4=\"COND\"",
+     "E2A33B",
+     "262626",
+     true
+    ],
+    [
+     "D4:D1003",
+     "=$D4=\"FAIL\"",
+     "C00000",
+     "FFFFFF",
+     true
+    ],
+    [
+     "D4:D1003",
+     "=$D4=\"NA\"",
+     "E2E9E6",
+     "5C7066",
+     false
+    ],
+    [
+     "G4:G1003",
+     "=AND(ISNUMBER($G4),$G4<TODAY())",
+     "C00000",
+     "FFFFFF",
+     true
+    ]
+   ],
+   "hidden": false,
+   "rows": 1003,
+   "validations": {}
+  },
+  "Ledger": {
+   "charts": 0,
+   "conditionalRules": [],
+   "hidden": false,
+   "rows": 1000,
+   "validations": {}
+  },
+  "lang": {
+   "charts": 0,
+   "conditionalRules": [],
+   "hidden": true,
+   "rows": 1000,
+   "validations": {}
+  }
+ },
+ "textProbe": {
+  "C1001": null,
+  "G1001": null
+ },
+ "timeZone": "America/Los_Angeles"
+}

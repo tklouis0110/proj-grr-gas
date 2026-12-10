@@ -1,0 +1,508 @@
+{
+ "charts": [
+  [
+   32,
+   0,
+   3,
+   3,
+   0
+  ],
+  [
+   32,
+   6,
+   4,
+   4,
+   1
+  ],
+  [
+   50,
+   0,
+   6,
+   6,
+   2
+  ],
+  [
+   50,
+   6,
+   3,
+   3,
+   0
+  ]
+ ],
+ "layout": {
+  "ANOVA": {
+   "hiddenColumns": [],
+   "rowHeights": {
+    "1": 19,
+    "2": 19,
+    "3": 44
+   }
+  },
+  "AR": {
+   "hiddenColumns": [],
+   "rowHeights": {
+    "1": 19,
+    "2": 19,
+    "3": 22
+   }
+  },
+  "Coef": {
+   "hiddenColumns": [],
+   "rowHeights": {
+    "1": 19,
+    "10": 19,
+    "11": 19,
+    "12": 19,
+    "13": 19,
+    "14": 66,
+    "15": 66,
+    "2": 19,
+    "3": 19,
+    "4": 19,
+    "5": 19,
+    "6": 19,
+    "7": 19,
+    "8": 19,
+    "9": 19
+   }
+  },
+  "Config": {
+   "hiddenColumns": [],
+   "rowHeights": {
+    "1": 19,
+    "2": 19,
+    "3": 22
+   }
+  },
+  "Guide": {
+   "hiddenColumns": [],
+   "rowHeights": {
+    "1": 19,
+    "10": 19,
+    "11": 44,
+    "12": 19,
+    "13": 19,
+    "14": 66,
+    "15": 19,
+    "16": 19,
+    "17": 88,
+    "18": 19,
+    "19": 19,
+    "2": 19,
+    "20": 110,
+    "21": 19,
+    "22": 19,
+    "23": 66,
+    "24": 19,
+    "25": 19,
+    "26": 66,
+    "3": 19,
+    "4": 19,
+    "5": 88,
+    "6": 19,
+    "7": 19,
+    "8": 66,
+    "9": 19
+   }
+  },
+  "Input": {
+   "hiddenColumns": [],
+   "rowHeights": {
+    "1": 19,
+    "2": 19,
+    "3": 22
+   }
+  },
+  "Order": {
+   "hiddenColumns": [],
+   "rowHeights": {
+    "1": 19,
+    "2": 19,
+    "3": 19,
+    "4": 66
+   }
+  },
+  "Report": {
+   "hiddenColumns": [
+    "Y",
+    "Z"
+   ],
+   "rowHeights": {
+    "1": 19,
+    "10": 22,
+    "11": 19,
+    "12": 19,
+    "13": 19,
+    "14": 88,
+    "15": 19,
+    "16": 19,
+    "17": 19,
+    "18": 19,
+    "19": 19,
+    "2": 19,
+    "20": 19,
+    "21": 19,
+    "22": 19,
+    "23": 19,
+    "24": 19,
+    "25": 19,
+    "26": 19,
+    "27": 22,
+    "28": 22,
+    "29": 22,
+    "3": 19,
+    "4": 19,
+    "5": 19,
+    "6": 19,
+    "7": 19,
+    "8": 19,
+    "9": 19
+   }
+  }
+ },
+ "locale": "ja_JP",
+ "numberFormats": {
+  "Config!B18": "yyyy-mm-dd",
+  "Report!B11": "0.0",
+  "Report!H5": "yyyy-mm-dd",
+  "Report!H6": null,
+  "Report!I6": null,
+  "Report!K6": null,
+  "Report!K7": "yyyy-mm-dd"
+ },
+ "sampleCells": 0,
+ "sheets": {
+  "ANOVA": {
+   "charts": 0,
+   "conditionalRules": [],
+   "hidden": false,
+   "rows": 1000,
+   "validations": {}
+  },
+  "AR": {
+   "charts": 0,
+   "conditionalRules": [],
+   "hidden": false,
+   "rows": 1000,
+   "validations": {}
+  },
+  "Coef": {
+   "charts": 0,
+   "conditionalRules": [],
+   "hidden": false,
+   "rows": 1000,
+   "validations": {}
+  },
+  "Config": {
+   "charts": 0,
+   "conditionalRules": [],
+   "hidden": false,
+   "rows": 1000,
+   "validations": {
+    "B10": [
+     true,
+     "CUSTOM_FORMULA",
+     [
+      "=AND(ISNUMBER(B10),B10>=-1E+307,B10<=1E+307)"
+     ]
+    ],
+    "B11": [
+     true,
+     "CUSTOM_FORMULA",
+     [
+      "=AND(ISNUMBER(B11),B11>=0)"
+     ]
+    ],
+    "B12": [
+     true,
+     "CUSTOM_FORMULA",
+     [
+      "=AND(ISNUMBER(B12),B12=INT(B12),B12>=2,B12<=3)"
+     ]
+    ],
+    "B13": [
+     true,
+     "CUSTOM_FORMULA",
+     [
+      "=AND(ISNUMBER(B13),B13=INT(B13),B13>=5,B13<=10)"
+     ]
+    ],
+    "B14": [
+     true,
+     "CUSTOM_FORMULA",
+     [
+      "=AND(ISNUMBER(B14),B14=INT(B14),B14>=2,B14<=3)"
+     ]
+    ],
+    "B18": [
+     true,
+     "CUSTOM_FORMULA",
+     [
+      "=AND(ISNUMBER(B18),B18>=36526,B18<=73415)"
+     ]
+    ],
+    "B20": [
+     true,
+     "ONE_OF_LIST",
+     [
+      "ANOVA",
+      "AR"
+     ]
+    ],
+    "B21": [
+     true,
+     "ONE_OF_LIST",
+     [
+      "TV",
+      "TOL"
+     ]
+    ],
+    "B22": [
+     true,
+     "CUSTOM_FORMULA",
+     [
+      "=AND(ISNUMBER(B22),B22>=0,B22<=100)"
+     ]
+    ],
+    "B23": [
+     true,
+     "CUSTOM_FORMULA",
+     [
+      "=AND(ISNUMBER(B23),B23>=0,B23<=100)"
+     ]
+    ],
+    "B24": [
+     true,
+     "CUSTOM_FORMULA",
+     [
+      "=AND(ISNUMBER(B24),B24=INT(B24),B24>=1,B24<=100)"
+     ]
+    ],
+    "B25": [
+     true,
+     "ONE_OF_LIST",
+     [
+      "6",
+      "5.15"
+     ]
+    ],
+    "B26": [
+     true,
+     "CUSTOM_FORMULA",
+     [
+      "=AND(ISNUMBER(B26),B26>=0,B26<=1)"
+     ]
+    ],
+    "B27": [
+     true,
+     "CUSTOM_FORMULA",
+     [
+      "=AND(ISNUMBER(B27),B27=INT(B27),B27>=1,B27<=120)"
+     ]
+    ],
+    "B4": [
+     true,
+     "ONE_OF_LIST",
+     [
+      "ja",
+      "en",
+      "th"
+     ]
+    ],
+    "B9": [
+     true,
+     "CUSTOM_FORMULA",
+     [
+      "=AND(ISNUMBER(B9),B9>=-1E+307,B9<=1E+307)"
+     ]
+    ]
+   }
+  },
+  "Guide": {
+   "charts": 0,
+   "conditionalRules": [],
+   "hidden": false,
+   "rows": 1000,
+   "validations": {}
+  },
+  "Input": {
+   "charts": 0,
+   "conditionalRules": [
+    [
+     "B8:K8",
+     "=AND(ISNUMBER(B8),ISNUMBER(INDIRECT(\"AR!B36\")),B8>INDIRECT(\"AR!B36\"))",
+     null,
+     "C00000",
+     true
+    ],
+    [
+     "B13:K13",
+     "=AND(ISNUMBER(B13),ISNUMBER(INDIRECT(\"AR!B36\")),B13>INDIRECT(\"AR!B36\"))",
+     null,
+     "C00000",
+     true
+    ],
+    [
+     "B18:K18",
+     "=AND(ISNUMBER(B18),ISNUMBER(INDIRECT(\"AR!B36\")),B18>INDIRECT(\"AR!B36\"))",
+     null,
+     "C00000",
+     true
+    ],
+    [
+     "A4:K6",
+     "=OR(1>INDIRECT(\"Config!B12\"),ROW()-3>INDIRECT(\"Config!B14\"),AND(COLUMN()>1,COLUMN()-1>INDIRECT(\"Config!B13\")))",
+     "E2E9E6",
+     "A5B6AD",
+     false
+    ],
+    [
+     "A7:L8",
+     "=OR(1>INDIRECT(\"Config!B12\"),AND(COLUMN()>1,COLUMN()<12,COLUMN()-1>INDIRECT(\"Config!B13\")))",
+     "E2E9E6",
+     "A5B6AD",
+     false
+    ],
+    [
+     "A9:K11",
+     "=OR(2>INDIRECT(\"Config!B12\"),ROW()-8>INDIRECT(\"Config!B14\"),AND(COLUMN()>1,COLUMN()-1>INDIRECT(\"Config!B13\")))",
+     "E2E9E6",
+     "A5B6AD",
+     false
+    ],
+    [
+     "A12:L13",
+     "=OR(2>INDIRECT(\"Config!B12\"),AND(COLUMN()>1,COLUMN()<12,COLUMN()-1>INDIRECT(\"Config!B13\")))",
+     "E2E9E6",
+     "A5B6AD",
+     false
+    ],
+    [
+     "A14:K16",
+     "=OR(3>INDIRECT(\"Config!B12\"),ROW()-13>INDIRECT(\"Config!B14\"),AND(COLUMN()>1,COLUMN()-1>INDIRECT(\"Config!B13\")))",
+     "E2E9E6",
+     "A5B6AD",
+     false
+    ],
+    [
+     "A17:L18",
+     "=OR(3>INDIRECT(\"Config!B12\"),AND(COLUMN()>1,COLUMN()<12,COLUMN()-1>INDIRECT(\"Config!B13\")))",
+     "E2E9E6",
+     "A5B6AD",
+     false
+    ],
+    [
+     "B3:K3",
+     "=COLUMN()-1>INDIRECT(\"Config!B13\")",
+     "E2E9E6",
+     "A5B6AD",
+     false
+    ],
+    [
+     "B19:K19",
+     "=COLUMN()-1>INDIRECT(\"Config!B13\")",
+     "E2E9E6",
+     "A5B6AD",
+     false
+    ]
+   ],
+   "hidden": false,
+   "rows": 1000,
+   "validations": {
+    "B14": [
+     true,
+     "CUSTOM_FORMULA",
+     [
+      "=AND(ISNUMBER(B14),B14>=-1E+307,B14<=1E+307)"
+     ]
+    ],
+    "B4": [
+     true,
+     "CUSTOM_FORMULA",
+     [
+      "=AND(ISNUMBER(B4),B4>=-1E+307,B4<=1E+307)"
+     ]
+    ],
+    "B9": [
+     true,
+     "CUSTOM_FORMULA",
+     [
+      "=AND(ISNUMBER(B9),B9>=-1E+307,B9<=1E+307)"
+     ]
+    ],
+    "K11": [
+     true,
+     "CUSTOM_FORMULA",
+     [
+      "=AND(ISNUMBER(K11),K11>=-1E+307,K11<=1E+307)"
+     ]
+    ],
+    "K16": [
+     true,
+     "CUSTOM_FORMULA",
+     [
+      "=AND(ISNUMBER(K16),K16>=-1E+307,K16<=1E+307)"
+     ]
+    ],
+    "K6": [
+     true,
+     "CUSTOM_FORMULA",
+     [
+      "=AND(ISNUMBER(K6),K6>=-1E+307,K6<=1E+307)"
+     ]
+    ]
+   }
+  },
+  "Order": {
+   "charts": 0,
+   "conditionalRules": [],
+   "hidden": false,
+   "rows": 1000,
+   "validations": {}
+  },
+  "Report": {
+   "charts": 4,
+   "conditionalRules": [
+    [
+     "B10:C10",
+     "=$Z$5=\"PASS\"",
+     "DEF7E8",
+     "262626",
+     true
+    ],
+    [
+     "B10:C10",
+     "=$Z$5=\"COND\"",
+     "E2A33B",
+     "262626",
+     true
+    ],
+    [
+     "B10:C10",
+     "=$Z$5=\"FAIL\"",
+     "C00000",
+     "FFFFFF",
+     true
+    ],
+    [
+     "B10:C10",
+     "=$Z$5=\"NA\"",
+     "E2E9E6",
+     "5C7066",
+     false
+    ]
+   ],
+   "hidden": false,
+   "rows": 1000,
+   "validations": {}
+  },
+  "lang": {
+   "charts": 0,
+   "conditionalRules": [],
+   "hidden": true,
+   "rows": 1000,
+   "validations": {}
+  }
+ },
+ "timeZone": "Asia/Bangkok"
+}

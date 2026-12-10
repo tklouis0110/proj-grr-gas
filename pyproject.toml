@@ -1,0 +1,66 @@
+# proj-grr-gas — ツール設定（proj-xbar-r-gas 3c686de から写した）
+#
+# ここは ruff の設定だけを持つ。パッケージ化（[project] / [build-system]）はしない。
+# 配布物は .xlsx であって Python パッケージではなく、実行は `python -m src.build` で
+# 足りている（CODE_INVENTORY §6.4「python -m 実行: 実体あり・疎通確認済み」）。
+# console_scripts が要るようになったら、ここに [project.scripts] を足す。
+#
+# 依存宣言は requirements.txt、pytest の設定は pytest.ini が正（この repo の既存慣習）。
+
+[tool.ruff]
+line-length = 88          # ruff の既定値と同じ。暗黙に頼らず明示して固定する
+target-version = "py312"  # .venv の実測（Python 3.12）。UP 系の判定がこれに依存する
+
+[tool.ruff.lint]
+# 既定は E と F だけ。ここに足しているのは、全ルール群を実測したうえで
+# 「指摘が出ないか、出ても全部意図的だと確認できた」ものに限る（2026-08-22）。
+#
+# 採用しなかったルール群と理由（再検討のたびに測り直さないための記録）:
+#   ERA  — 誤検知しか出ない。`# 設定シート: 統計パラメータ`（spec.py）や係数表の桁位置を
+#          示す定規コメント（coefficients.py:34）を、`:` があるためコードと読み違える。
+#   D    — docstring が日本語で `。` で終わるため D400/D415 が 338 件出る。
+#   S    — tests/ の assert 77 件を全部叩く。テストの書き方を変える話になる。
+#   PLR  — 複雑度と magic value。今の workbook.py に当てると設計変更の話になる。
+#   ANN / PTH / CPY / COM / FBT / EM / TRY / INP / TC — 実測したが、この repo では
+#          指摘の中身が様式の好みに寄るため見送り。
+select = [
+    "E",    # pycodestyle error
+    "F",    # pyflakes
+    "W",    # pycodestyle warning
+    "I",    # isort — import の順序
+    "UP",   # pyupgrade — 古い書き方
+    "B",    # bugbear — 実行時に効く罠
+    "BLE",  # blind-except（src/build.py:98 の noqa が前提にしている）
+    "C4",   # comprehensions
+    "SIM",  # simplify
+    "RET",  # return 文
+    "PIE",  # 雑多な不要コード
+    "ARG",  # 未使用引数
+    "PLE",  # pylint error
+    "PLW",  # pylint warning
+    "T20",  # print / pprint
+    "RUF",  # ruff 固有（RUF100 = 死んだ noqa の検出を含む）
+]
+
+ignore = [
+    # 日本語の文字列・コメントが 88 文字を超えるだけ。ruff は全角も 1 文字として数えるので
+    # これは表示幅の指摘ではなく、折り返しても読みやすくならない。コードの行長は
+    # `ruff format` が持つ（フォーマッタ併用時に E501 を切るのは ruff 公式の推奨）。
+    "E501",
+    # 誤検知。左辺が大文字の名前だと Yoda 条件と見なす。
+    # `FROZEN_NAMES <= set(spec.NAMES)` は「凍結した名前がすべて現行にある」と読む式で、
+    # 左右を入れ替えると読みの向きが逆になる。
+    "SIM300",
+    # 全角の日本語・記号を「紛らわしい Unicode 文字」として叩く。この repo は
+    # コメントも文字列も日本語なので、3 つ合わせて 833 件出る。恒久的に無効。
+    "RUF001",
+    "RUF002",
+    "RUF003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# CLI とツールの標準出力そのもの。print が出力仕様であって、混入ではない。
+"src/build.py" = ["T201"]
+"src/fixups.py" = ["T201"]
+"src/gas_constants.py" = ["T201"]
+"tools/*.py" = ["T201"]
