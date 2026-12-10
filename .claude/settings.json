@@ -8,9 +8,6 @@
       }
     }
   },
-  "enabledPlugins": {
-    "superpowers@superpowers-tp": true
-  },
   "hooks": {
     "PreToolUse": [
       {
